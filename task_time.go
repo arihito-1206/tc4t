@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -93,13 +94,26 @@ func (s *state) setEnd(t *task, args []string, now time.Time) error {
 		t.State = "running"
 		return nil
 	}
-	date := now
-	if selected.End != nil {
-		date = *selected.End
-	}
-	end, err := parseDatedTime(date.In(now.Location()).Format(dateLayout), strings.Join(args, " "), now)
-	if err != nil {
-		return err
+	var end time.Time
+	if len(args) == 1 && len(args[0]) < 4 {
+		minutes, err := strconv.ParseUint(args[0], 10, 16)
+		if err != nil {
+			return errors.New("enter minutes (1–3 digits), HHMM, or -")
+		}
+		if selected.Start.IsZero() {
+			return errors.New("interval has no recorded start")
+		}
+		end = selected.Start.Add(time.Duration(minutes) * time.Minute)
+	} else {
+		date := now
+		if selected.End != nil {
+			date = *selected.End
+		}
+		var err error
+		end, err = parseDatedTime(date.In(now.Location()).Format(dateLayout), strings.Join(args, " "), now)
+		if err != nil {
+			return err
+		}
 	}
 	if end.Before(selected.Start) || end.After(now) {
 		return errors.New("end must be between this interval's start and now")

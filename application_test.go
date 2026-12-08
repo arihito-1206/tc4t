@@ -482,6 +482,15 @@ func TestEditEndOfLegacyTask(t *testing.T) {
 	if m.mode != "" || !got[0].End.Equal(firstEnd) || !got[1].End.Equal(start.Add(95*time.Minute)) {
 		t.Fatalf("edit did not update just the last interval: %+v, %s", got, m.notice)
 	}
+	m = sectionPress(m, 'F', '2', '0', tea.KeyEnter)
+	saved, err := repo.load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = saved.Tasks[0].Sessions
+	if m.mode != "" || !got[0].End.Equal(firstEnd) || !got[1].End.Equal(secondStart.Add(20*time.Minute)) {
+		t.Fatalf("duration did not use the last interval's start: %+v, %s", got, m.notice)
+	}
 }
 
 func TestStartingLegacyPausedTaskKeepsSeparateHistory(t *testing.T) {
@@ -537,6 +546,13 @@ func TestEditOvernightTaskTimes(t *testing.T) {
 	edit("set-end", "-")
 	if task.State != "running" || len(task.Sessions) != 1 || task.Sessions[0].End != nil {
 		t.Fatalf("expected the same interval to resume: %+v", task)
+	}
+	if err := s.apply(task.Day, "set-end", []string{task.ID, "120"}, now, nil); err == nil || task.Sessions[0].End != nil {
+		t.Fatal("a duration ending in the future must leave the interval open")
+	}
+	edit("set-end", "45")
+	if task.State != "done" || task.Sessions[0].End == nil || !task.Sessions[0].End.Equal(now.Add(-45*time.Minute)) {
+		t.Fatalf("expected the duration to cross midnight: %+v", task)
 	}
 }
 
