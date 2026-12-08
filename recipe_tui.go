@@ -109,7 +109,9 @@ func (m *terminal) writeRecipe(next []recipeStep, index int) bool {
 		}
 		return false
 	}
-	s.fill(m.day)
+	if m.day != p.target.day {
+		s.fill(m.day)
+	}
 	m.data = s
 	p.steps, p.index = next, min(max(0, index), max(0, len(next)-1))
 	m.notice = ""
@@ -125,34 +127,39 @@ func (m *terminal) recipeInput(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
+func (m *terminal) editRecipeStep(key tea.KeyPressMsg) tea.Cmd {
+	p := &m.recipe
+	switch key.String() {
+	case "esc":
+		p.prompt, m.notice = "", ""
+	case "enter":
+		label := strings.TrimSpace(terminalText(p.input.Value(), false))
+		if label == "" {
+			m.notice = "Enter a step."
+			return nil
+		}
+		next := slices.Clone(p.steps)
+		index := p.index
+		if p.prompt == "Add" {
+			index = min(index+1, len(next))
+			next = slices.Insert(next, index, recipeStep{Text: label})
+		} else {
+			next[index].Text = label
+		}
+		if m.writeRecipe(next, index) {
+			p.prompt = ""
+		}
+	default:
+		return m.recipeInput(key)
+	}
+	return nil
+}
+
 func (m *terminal) recipeKey(key tea.KeyPressMsg) tea.Cmd {
 	p := &m.recipe
 	name := key.String()
 	if p.prompt != "" {
-		switch name {
-		case "esc":
-			p.prompt, m.notice = "", ""
-		case "enter":
-			label := strings.TrimSpace(terminalText(p.input.Value(), false))
-			if label == "" {
-				m.notice = "Enter a step."
-				return nil
-			}
-			next := slices.Clone(p.steps)
-			index := p.index
-			if p.prompt == "Add" {
-				index = min(index+1, len(next))
-				next = slices.Insert(next, index, recipeStep{Text: label})
-			} else {
-				next[index].Text = label
-			}
-			if m.writeRecipe(next, index) {
-				p.prompt = ""
-			}
-		default:
-			return m.recipeInput(key)
-		}
-		return nil
+		return m.editRecipeStep(key)
 	}
 	p.revealed = 0
 	pending := p.deletePending

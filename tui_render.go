@@ -253,7 +253,7 @@ func (m terminal) render(width int) string {
 	list := m.taskListFor(dayRows, m.taskFilter(), m.planning)
 	rows := list.rows
 	running := m.data.running()
-	forecast := m.data.outputForRows(m.day, m.now, dayRows, running)
+	forecast := outputForRows(m.day, m.now, dayRows, running)
 	forecast.Next = nil
 	if next := firstPending(rows); next != nil {
 		item := formatTask(next, m.now)

@@ -226,14 +226,16 @@ func expectedStarts(rows []*task, running *task, now time.Time) map[string]start
 }
 
 func (s *state) output(day string, now time.Time) output {
-	return s.outputForRows(day, now, s.rows(day), s.running())
-}
-
-func (s *state) outputForRows(day string, now time.Time, rows []*task, running *task) output {
-	o := output{Day: day, Tasks: []taskOutput{}, Routines: []routine{}, Available: day == now.Format(dateLayout)}
+	o := outputForRows(day, now, s.rows(day), s.running())
+	o.Routines = make([]routine, 0, len(s.Order))
 	for _, id := range s.Order {
 		o.Routines = append(o.Routines, s.Routines[id])
 	}
+	return o
+}
+
+func outputForRows(day string, now time.Time, rows []*task, running *task) output {
+	o := output{Day: day, Tasks: make([]taskOutput, 0, len(rows)), Available: day == now.Format(dateLayout)}
 	for _, t := range rows {
 		item := formatTask(t, now)
 		o.Tasks = append(o.Tasks, item)
