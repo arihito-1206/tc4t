@@ -69,9 +69,11 @@ EDIT TASKS AND TIMES
   set-start TASK_ID [YYYY-MM-DD] HHMM
     Edit the recorded start, or start an unstarted task at that time.
     Example: go run . set-start 1a2b3c4d 0940
-  set-end TASK_ID [YYYY-MM-DD] HHMM|-
+  set-end TASK_ID ([YYYY-MM-DD] HHMM | MIN | -)
     Set a recorded end.
+    Use 1–3 digits for minutes from the start of the last interval.
     Use - to reopen the last interval of a completed task.
+    Example: go run . set-end 1a2b3c4d 20
     Example: go run . --day 2026-12-15 set-end 1a2b3c4d 2026-12-16 0010
   reset TASK_ID
     Clear all recorded times and return the task to Pending.
@@ -159,7 +161,7 @@ var commandGuides = []commandGuide{
 	{"note @ TEXT", "note @ Finished the first draft"},
 	{"at @ HHMM|-", "Set a fixed start / - clears"},
 	{"set-start @ [YYYY-MM-DD] HHMM", "set-start @ 0930 or set-start @ 2026-12-01 0930"},
-	{"set-end @ [YYYY-MM-DD] HHMM|-", "set-end @ 2030 or set-end @ 2026-12-01 2030"},
+	{"set-end @ ([YYYY-MM-DD] HHMM | MIN | -)", "20 = 20 min from last interval's start"},
 	{"reset @", "Clear recorded times and return to Pending."},
 	{"move @ before|after ID", "Reorder a pending task."},
 	{"routine @ REPEAT [MIN] [from YYYY-MM-DD]", "routine @ daily from 2026-12-15"},
@@ -210,7 +212,7 @@ var helpLines = func() []string {
 		"  v then dd   Delete the selected routine",
 		"  R           Create from a completed log or edit a repeat rule",
 		"              weekly:1:tue, daily/2, monthly:2:tue",
-		"", "EDIT", "  r           Rename", "  e           Edit estimate", "  S / F       Edit start / end time (F picks an interval)", "  [count]c    Set category", "  [count]P    Set project in task list", "  u           Reset to Pending (press twice if time is recorded)",
+		"", "EDIT", "  r           Rename", "  e           Edit estimate", "  S / F       Edit start / end time (F also accepts minutes)", "  [count]c    Set category", "  [count]P    Set project in task list", "  u           Reset to Pending (press twice if time is recorded)",
 		"", "NAVIGATION", "  R / v       Set routine / view routines", "  Alt+h/l     Previous / next day", "  Alt+t       Return to today", "  : or i      Enter a command", "  q           Quit",
 		"", "COMMANDS   @ = selected task",
 		"  Home/End    Jump to start/end of input",
