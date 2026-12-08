@@ -48,9 +48,9 @@ VIEW AND RUN TASKS
     Example: go run . interrupt
 
 EDIT TASKS AND TIMES
-  rename TASK_ID TITLE
+  mv TASK_ID TITLE
     Change a task's title.
-    Example: go run . rename 1a2b3c4d "Review the revised proposal"
+    Example: go run . mv 1a2b3c4d "Review the revised proposal"
   estimate TASK_ID MIN|-
     Set an estimate in minutes. Use - to clear it.
     Example: go run . estimate 1a2b3c4d 45
@@ -144,6 +144,8 @@ ALIASES
 type commandGuide struct{ syntax, hint string }
 
 var commandGuides = []commandGuide{
+	{"recipe [@|ID]", "Show task steps."},
+	{"recipe-edit [@|ID]", "Edit the selected task or routine recipe."},
 	{"add [MIN] TITLE", "add Read  /  add 15 Read"},
 	{"start [ID]", "Start next or by ID. Switches from running work if needed."},
 	{"interrupt", "Queue remaining work and start an untitled task."},
@@ -151,7 +153,8 @@ var commandGuides = []commandGuide{
 	{"plan", "Show remaining tasks. Esc returns to the full list."},
 	{"ls", "Show today's task list."},
 	{"status", "Show the focus view."},
-	{"rename @ TITLE", "rename @ Read a chapter"},
+	{"mv @ TITLE", "mv @ Read a chapter"},
+	{"rename @ TITLE", "Alias for mv."},
 	{"estimate @ MIN|-", "estimate @ 15  /  - clears"},
 	{"category @ NAME|-", "work / home / hobby / rest / meal / family / - clears"},
 	{"project [@|ID] PROJECT|-", "Use project @ HubSpot Design for spaces / - clears"},
@@ -163,15 +166,15 @@ var commandGuides = []commandGuide{
 	{"reset @", "Clear recorded times and return to Pending."},
 	{"move @ before|after ID", "Reorder a pending task."},
 	{"routine @ REPEAT [MIN] [from YYYY-MM-DD]", "routine @ daily from 2026-12-15"},
-	{"routine-move ID up|down", "Change the routine order."},
-	{"routine-delete ID", "Stop generating tasks from the routine and keep saved tasks."},
+	{"routine-move @|ID up|down", "Change the routine order."},
+	{"routine-delete @|ID", "Stop generating tasks from the routine and keep saved tasks."},
 	{"section @ SECTION|-", "Assign a task to a section / - clears."},
-	{"routine-at ID HHMM|-", "Set the fixed start for new occurrences / - clears."},
+	{"routine-at @|ID HHMM|-", "Set the fixed start for new occurrences / - clears."},
 	{"routine-estimate-all", "Preview updates to all routine estimates (routine list)."},
-	{"routine-estimate ID MIN|-", "Set the default estimate for new occurrences / - clears."},
-	{"routine-section ID SECTION|-", "Set the default section for a routine / - clears."},
-	{"routine-category ID NAME|-", "Set the default category for a routine / - clears."},
-	{"routine-project ID PROJECT|-", "Set the default project for a routine / - clears."},
+	{"routine-estimate @|ID MIN|-", "Set the default estimate for new occurrences / - clears."},
+	{"routine-section @|ID SECTION|-", "Set the default section for a routine / - clears."},
+	{"routine-category @|ID NAME|-", "Set the default category for a routine / - clears."},
+	{"routine-project @|ID PROJECT|-", "Set the default project for a routine / - clears."},
 	{"delete ID...", "Delete tasks together."},
 	{"paste [after ID|section ID]", "Move the cut tasks to this day."},
 	{"undo-delete", "Restore the latest deletion."},
@@ -187,7 +190,7 @@ func commandUsage(input string) string {
 	}
 	for _, guide := range commandGuides {
 		name, _, _ := strings.Cut(guide.syntax, " ")
-		if name == normalizeProjectCommand(words[0]) {
+		if normalizeProjectCommand(name) == normalizeProjectCommand(words[0]) {
 			return guide.syntax + "    " + guide.hint
 		}
 	}
@@ -210,9 +213,16 @@ var helpLines = func() []string {
 		"  v then dd   Delete the selected routine",
 		"  R           Create from a completed log or edit a repeat rule",
 		"              weekly:1:tue, daily/2, monthly:2:tue",
-		"", "EDIT", "  r           Rename", "  e           Edit estimate", "  S / F       Edit start / end time (F picks an interval)", "  [count]c    Set category", "  [count]P    Set project in task list", "  u           Reset to Pending (press twice if time is recorded)",
+		"", "EDIT", "  mv          Rename the selected task", "  e           Edit estimate", "  S / F       Edit start / end time (F picks an interval)", "  [count]c    Set category", "  [count]P    Set project in task list", "  u           Reset to Pending (press twice if time is recorded)",
 		"", "NAVIGATION", "  R / v       Set routine / view routines", "  Alt+h/l     Previous / next day", "  Alt+t       Return to today", "  : or i      Enter a command", "  q           Quit",
-		"", "COMMANDS   @ = selected task",
+		"", "RECIPES",
+		"  rr / re     Toggle recipe / edit recipe",
+		"  Space       Check a step",
+		"  n / l / L   Open notes / toggle task list / toggle section while viewing steps",
+		"  a / Enter   Add / rename a step in the editor",
+		"  J/K / dd    Move / delete a step in the editor",
+		"  R           In the task recipe editor, copy steps to its routine and edit",
+		"", "COMMANDS   @ = selected task, or selected routine in the routine list",
 		"  Home/End    Jump to start/end of input",
 	}
 	for _, guide := range commandGuides {

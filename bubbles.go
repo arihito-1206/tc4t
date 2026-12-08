@@ -23,6 +23,16 @@ type noteEditor struct {
 	historyFocus, panePrefix, deletePending bool
 }
 
+func (m *terminal) openTaskNote(target *task) {
+	if target == nil || (!m.list && target.State != "running") {
+		m.notice = "Start a task or select one in the list."
+		return
+	}
+	m.noteReturn = m.mode
+	m.mode, m.noteID, m.noteDay, m.input, m.notice = modeNote, target.ID, target.Day, "", ""
+	m.openNote()
+}
+
 func (m *terminal) openNote() {
 	draft := textarea.New()
 	draft.Prompt = ""
@@ -132,7 +142,16 @@ func (m terminal) updateNote(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if name == "esc" {
 			m.note.draft.Blur()
-			m.mode, m.notice = "", ""
+			m.mode, m.notice = m.noteReturn, ""
+			if m.mode == modeRecipe {
+				if m.day != m.noteDay || m.recipe.target.task(m.data) == nil {
+					m.mode = ""
+				} else {
+					m.selectTask(m.noteID)
+					m.scroll()
+				}
+			}
+			m.noteReturn = ""
 			return m, nil
 		}
 		if m.note.panePrefix {

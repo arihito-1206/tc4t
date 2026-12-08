@@ -37,19 +37,20 @@ func (n *note) UnmarshalJSON(data []byte) error {
 }
 
 type task struct {
-	ID             string    `json:"id"`
-	Day            string    `json:"day"`
-	Title          string    `json:"title"`
-	State          string    `json:"state"`
-	Minutes        *float64  `json:"minutes"`
-	Sessions       []session `json:"sessions"`
-	Notes          []note    `json:"notes,omitempty"`
-	Project        string    `json:"project,omitempty"`
-	Category       string    `json:"category,omitempty"`
-	SectionID      string    `json:"section_id,omitempty"`
-	ScheduledStart string    `json:"scheduled_start,omitempty"`
-	RoutineID      string    `json:"routine_id,omitempty"`
-	Deleted        bool      `json:"deleted,omitempty"`
+	Recipe         []recipeStep `json:"recipe,omitempty"`
+	ID             string       `json:"id"`
+	Day            string       `json:"day"`
+	Title          string       `json:"title"`
+	State          string       `json:"state"`
+	Minutes        *float64     `json:"minutes"`
+	Sessions       []session    `json:"sessions"`
+	Notes          []note       `json:"notes,omitempty"`
+	Project        string       `json:"project,omitempty"`
+	Category       string       `json:"category,omitempty"`
+	SectionID      string       `json:"section_id,omitempty"`
+	ScheduledStart string       `json:"scheduled_start,omitempty"`
+	RoutineID      string       `json:"routine_id,omitempty"`
+	Deleted        bool         `json:"deleted,omitempty"`
 }
 
 func (t *task) legacyPaused() bool {
@@ -63,16 +64,17 @@ func (t *task) hasCompletedLog() bool {
 }
 
 type routine struct {
-	ID             string   `json:"id"`
-	Title          string   `json:"title"`
-	Project        string   `json:"project,omitempty"`
-	Category       string   `json:"category,omitempty"`
-	SectionID      string   `json:"section_id,omitempty"`
-	ScheduledStart string   `json:"scheduled_start,omitempty"`
-	FirstDay       string   `json:"first_day"`
-	Days           []string `json:"days"`
-	Repeat         string   `json:"repeat,omitempty"`
-	Minutes        *float64 `json:"minutes"`
+	Recipe         []recipeStep `json:"recipe,omitempty"`
+	ID             string       `json:"id"`
+	Title          string       `json:"title"`
+	Project        string       `json:"project,omitempty"`
+	Category       string       `json:"category,omitempty"`
+	SectionID      string       `json:"section_id,omitempty"`
+	ScheduledStart string       `json:"scheduled_start,omitempty"`
+	FirstDay       string       `json:"first_day"`
+	Days           []string     `json:"days"`
+	Repeat         string       `json:"repeat,omitempty"`
+	Minutes        *float64     `json:"minutes"`
 }
 
 type deletion struct {
@@ -100,6 +102,8 @@ type state struct {
 
 func normalizeProjectCommand(cmd string) string {
 	switch cmd {
+	case "mv":
+		return "rename"
 	case "code":
 		return "project"
 	case "batch-code":
@@ -158,7 +162,7 @@ func (s *state) fill(day string) {
 			continue
 		}
 		s.Tasks = append(s.Tasks, &task{
-			ID: occurrenceID(id, day), Day: day, RoutineID: id,
+			Recipe: freshRecipe(r.Recipe), ID: occurrenceID(id, day), Day: day, RoutineID: id,
 			Title: r.Title, Project: r.Project, Category: r.Category,
 			SectionID: r.SectionID, Minutes: r.Minutes, ScheduledStart: r.ScheduledStart,
 			State: "pending", Sessions: []session{},
@@ -688,7 +692,8 @@ func (s *state) applyTaskCommand(t *task, rows []*task, cmd string, args []strin
 				return errors.New("create a routine from a completed task with recorded time")
 			}
 			r = routine{
-				ID: identifier(), Title: t.Title, Project: t.Project, Category: t.Category,
+				Recipe: freshRecipe(t.Recipe),
+				ID:     identifier(), Title: t.Title, Project: t.Project, Category: t.Category,
 				SectionID: t.SectionID, FirstDay: t.Day, Minutes: t.Minutes, ScheduledStart: t.ScheduledStart,
 			}
 		}

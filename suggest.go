@@ -82,8 +82,8 @@ func (m terminal) inputSuggestions() []inputSuggestion {
 	if len(words) >= 2 && words[0] == "routine" {
 		return m.routineRepeatSuggestions(words)
 	}
-	if len(words) >= 3 && words[0] == "rename" {
-		prefix := "rename " + words[1] + " "
+	if len(words) >= 3 && normalizeProjectCommand(words[0]) == "rename" {
+		prefix := words[0] + " " + words[1] + " "
 		query := strings.Join(words[2:], " ")
 		var matches []inputSuggestion
 		for _, task := range m.matchingTaskTitles(query) {

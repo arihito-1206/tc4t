@@ -157,7 +157,7 @@ func (m *terminal) edit(key tea.KeyPressMsg) tea.Cmd {
 			args = []string{args[0], strings.TrimSpace(strings.TrimPrefix(body, args[0]))}
 		}
 		for i, arg := range args {
-			if arg == "@" && cmd != "add" && (cmd != "routine-project" || i == 0 && m.commandReturn == modeRoutines) &&
+			if arg == "@" && cmd != "recipe" && cmd != "recipe-edit" && cmd != "add" && (cmd != "routine-project" || i == 0 && m.commandReturn == modeRoutines) &&
 				((cmd != "project" && cmd != "rename") || i == 0) && !(cmd == "batch-project" && i == 0) {
 				if m.commandReturn == modeRoutines {
 					id := m.routineTarget(m.routineList())
@@ -189,6 +189,19 @@ func (m *terminal) edit(key tea.KeyPressMsg) tea.Cmd {
 			m.mode, m.planning, m.list, m.sectionID, m.filter = "", false, false, "", ""
 		case "help":
 			m.mode, m.helpOffset = modeHelp, 0
+		case "recipe", "recipe-edit":
+			edit := cmd == "recipe-edit"
+			if len(args) > 1 {
+				m.notice = "Use :recipe [@|ID] or :recipe-edit [@|ID]."
+				return nil
+			}
+			ref := "@"
+			if len(args) == 1 {
+				ref = args[0]
+			}
+			if !m.showRecipe(m.commandReturn, edit, ref) {
+				return nil
+			}
 		case "routines":
 			m.mode = modeRoutines
 			m.routineIndex, m.routineOffset = 0, 0
@@ -221,7 +234,9 @@ func (m *terminal) edit(key tea.KeyPressMsg) tea.Cmd {
 			if !m.execute(cmd, args...) {
 				return nil
 			}
-			m.mode = m.commandReturn
+			if m.mode != modeRecipe {
+				m.mode = m.commandReturn
+			}
 		}
 		m.addSource = nil
 		m.estimateHint = nil

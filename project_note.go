@@ -152,7 +152,7 @@ func (m *terminal) finishProjectNote(result projectNoteClosed) {
 			s.ProjectNotes = make(map[string]string)
 		}
 		s.ProjectNotes[result.project] = result.path
-		s.Schema = projectNotesSchema
+		s.Schema = max(s.Schema, projectNotesSchema)
 		return nil
 	})
 	if err != nil {

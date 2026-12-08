@@ -203,27 +203,8 @@ func (m *terminal) normalKey(key string) bool {
 		} else if m.sectionID != "" {
 			m.list, m.sectionID = false, ""
 		}
-	case "l":
-		if !m.list || m.sectionID != "" {
-			m.showList("", target)
-		} else {
-			m.list, m.planning, m.filter = false, false, ""
-		}
-	case "L":
-		if m.sectionID != "" {
-			m.list, m.planning, m.sectionID, m.notice, m.filter = false, false, "", "", ""
-			break
-		}
-		s, ok := sectionAt(m.app.sections, m.now)
-		if !ok {
-			m.notice = "No section at the current time."
-			if len(m.app.sections) == 0 {
-				m.notice = "Set sections in config.json to use this view."
-			}
-			break
-		}
-		m.showList(s.ID, target)
-		m.notice = ""
+	case "l", "L":
+		m.navigateTaskView(key, target)
 	// The composed characters ("˙", "¬", "†", "ß" below) are what some terminals
 	// report for Option+letter on macOS instead of "alt+<letter>"; keep both.
 	case "alt+h", "˙":
@@ -356,12 +337,7 @@ func (m *terminal) normalKey(key string) bool {
 	case "?":
 		m.mode, m.helpOffset = modeHelp, 0
 	case "n":
-		if target != nil && (m.list || target.State == "running") {
-			m.mode, m.noteID, m.noteDay, m.input, m.notice = modeNote, target.ID, target.Day, "", ""
-			m.openNote()
-		} else {
-			m.notice = "Start a task or select one in the list."
-		}
+		m.openTaskNote(target)
 	case "F":
 		if target == nil || len(target.Sessions) == 0 {
 			m.notice = "Select a task with recorded execution intervals."
@@ -369,8 +345,8 @@ func (m *terminal) normalKey(key string) bool {
 		}
 		m.endEdit = target
 		m.openCommand("")
-	case ":", "i", "a", "r", "e", "S", "R", "c":
-		prefix := map[string]string{"a": "add ", "r": "rename @ ", "e": "estimate @ ", "S": "set-start @ ", "R": "routine @ ", "c": "category @ "}[key]
+	case ":", "i", "a", "e", "S", "R", "c":
+		prefix := map[string]string{"a": "add ", "e": "estimate @ ", "S": "set-start @ ", "R": "routine @ ", "c": "category @ "}[key]
 		if strings.Contains(prefix, "@") && target == nil {
 			m.notice = "No task selected."
 			break
@@ -388,4 +364,30 @@ func (m *terminal) normalKey(key string) bool {
 		}
 	}
 	return false
+}
+
+func (m *terminal) navigateTaskView(key string, target *task) {
+	switch key {
+	case "l":
+		if !m.list || m.sectionID != "" {
+			m.showList("", target)
+		} else {
+			m.list, m.planning, m.filter = false, false, ""
+		}
+	case "L":
+		if m.sectionID != "" {
+			m.list, m.planning, m.sectionID, m.notice, m.filter = false, false, "", "", ""
+			break
+		}
+		s, ok := sectionAt(m.app.sections, m.now)
+		if !ok {
+			m.notice = "No section at the current time."
+			if len(m.app.sections) == 0 {
+				m.notice = "Set sections in config.json to use this view."
+			}
+			break
+		}
+		m.showList(s.ID, target)
+		m.notice = ""
+	}
 }

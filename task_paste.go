@@ -8,13 +8,14 @@ import (
 )
 
 type taskCopy struct {
+	recipe                   []recipeStep
 	title, category, project string
 	estimate                 float64
 	estimated                bool
 }
 
 func snapshotTask(t *task) taskCopy {
-	snapshot := taskCopy{title: t.Title, category: t.Category, project: t.Project}
+	snapshot := taskCopy{recipe: freshRecipe(t.Recipe), title: t.Title, category: t.Category, project: t.Project}
 	if t.Minutes != nil {
 		snapshot.estimate, snapshot.estimated = *t.Minutes, true
 	}
@@ -37,7 +38,7 @@ func (a application) pasteCopies(ctx context.Context, day string, args []string,
 			tasks = append(tasks, &task{
 				ID: identifier(), Day: day, SectionID: sectionID, State: "pending",
 				Title: snapshot.title, Minutes: minutes, Category: snapshot.category, Project: snapshot.project,
-				Sessions: []session{},
+				Recipe: slices.Clone(snapshot.recipe), Sessions: []session{},
 			})
 		}
 		s.insertAfter(anchor, tasks)

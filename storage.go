@@ -16,6 +16,7 @@ type repository struct{ path string }
 const (
 	currentSchema      = 2
 	projectNotesSchema = 3
+	recipeSchema       = 4
 )
 
 func decodeState(raw []byte) (*state, error) {
@@ -23,7 +24,7 @@ func decodeState(raw []byte) (*state, error) {
 	if err := json.Unmarshal(raw, s); err != nil {
 		return nil, err
 	}
-	if (s.Schema != 1 && s.Schema != currentSchema && s.Schema != projectNotesSchema) || s.Tasks == nil {
+	if (s.Schema < 1 || s.Schema > recipeSchema) || s.Tasks == nil {
 		return nil, errors.New("unsupported data format")
 	}
 	for i, t := range s.Tasks {
@@ -139,6 +140,9 @@ func (r repository) save(s *state) error {
 	snapshot.Schema = currentSchema
 	if s.Schema == projectNotesSchema || len(s.ProjectNotes) > 0 {
 		snapshot.Schema = projectNotesSchema
+	}
+	if s.Schema == recipeSchema {
+		snapshot.Schema = recipeSchema
 	}
 	err = enc.Encode(snapshot)
 	if err == nil {

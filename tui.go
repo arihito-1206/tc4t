@@ -23,6 +23,7 @@ const (
 	modeSectionPicker  uiMode = "section-picker"
 	modeHelp           uiMode = "help"
 	modeTimeline       uiMode = "timeline"
+	modeRecipe         uiMode = "recipe"
 	modeNote           uiMode = "note"
 )
 
@@ -34,6 +35,9 @@ type taskFieldEdit struct {
 }
 
 type terminal struct {
+	noteReturn                                           uiMode
+	keyPrefix                                            string
+	recipe                                               recipePanel
 	projectNotesRoot                                     string
 	dayEndTarget                                         string
 	startupSync, backup                                  tea.Cmd
@@ -119,6 +123,9 @@ func (m *terminal) executeDay(day, cmd string, args ...string) bool {
 			m.selectTask(running.ID)
 			m.scroll()
 		}
+		if len(running.Recipe) > 0 {
+			m.openTaskRecipe(running, true)
+		}
 	default:
 		if selected != nil {
 			m.selectTask(selected.ID)
@@ -155,7 +162,7 @@ func (m *terminal) showDay(day string, pinned bool) {
 	// Landing on today follows midnight again, exactly like Alt+t.
 	m.data, m.day, m.pinned = s, day, pinned && day != m.now.Format(dateLayout)
 	m.selected, m.offset, m.count = 0, 0, 0
-	m.taskOperator = ""
+	m.taskOperator, m.keyPrefix = "", ""
 	m.list = true
 	m.scroll()
 }
@@ -268,17 +275,21 @@ func (m *terminal) pageList(list taskList, step int) {
 }
 
 func (m terminal) room() int {
-	if m.height == 0 {
-		return 12
+	height := m.height
+	if height == 0 {
+		height = 24
 	}
 	reserved := 12
+	if m.mode == modeRecipe && m.recipe.inline {
+		reserved += m.inlineStepRows()
+	}
 	if m.mode == modeSearch || (m.mode == "" && m.list && m.filter != "") {
 		reserved++
 	}
 	if m.sectionID != "" && m.mode != modeRoutines {
 		reserved += sectionHeaderHeight
 	}
-	return max(1, m.height-reserved)
+	return max(1, height-reserved)
 }
 
 func (m terminal) noteTask() *task {
@@ -292,6 +303,14 @@ func (m terminal) noteTask() *task {
 
 func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch event := msg.(type) {
+	case recipeReveal:
+		if m.mode == modeRecipe && m.recipe.inline && m.recipe.revealed > 0 && m.recipe.target.taskID == event.taskID {
+			m.recipe.revealed += max(1, (m.inlineStepRows()+4)/5)
+			if m.recipe.revealed >= m.inlineStepRows() {
+				m.recipe.revealed = 0
+			}
+			return m, m.nextRecipeFrame()
+		}
 	case projectNoteClosed:
 		m.finishProjectNote(event)
 	case backupResult:
@@ -320,8 +339,12 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if !m.pinned && m.day != now.Format(dateLayout) {
 			next := now.Format(dateLayout)
 			if s, err := m.app.execute(context.Background(), next, "status", nil, now); err == nil {
+				if m.mode == modeRecipe && m.recipe.inline {
+					m.mode = ""
+				}
 				m.day, m.data = next, s
-				if m.taskOperator != "" || m.count != 0 {
+				if m.taskOperator != "" || m.count != 0 || m.keyPrefix != "" {
+					m.keyPrefix = ""
 					m.taskOperator, m.count, m.notice = "", 0, ""
 				}
 				m.selected, m.offset = 0, 0
@@ -332,6 +355,10 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, clock()
 	case tea.PasteMsg:
+		if m.mode == modeRecipe {
+			cmd := m.recipeInput(event)
+			return m, cmd
+		}
 		if m.mode == modeNote {
 			return m.updateNote(msg)
 		}
@@ -357,11 +384,55 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Suspend
 		}
 		m.splash = false
+		name := event.String()
+		if prefix := m.keyPrefix; prefix != "" {
+			m.keyPrefix, m.notice = "", ""
+			switch {
+			case prefix == "r" && name == "r" && m.mode == modeRecipe && m.recipe.inline:
+				m.mode = ""
+				m.scroll()
+				return m, nil
+			case prefix == "r" && (name == "r" || name == "e"):
+				m.showRecipe(m.mode, name == "e", "@")
+				return m, m.nextRecipeFrame()
+			case prefix == "m" && name == "v":
+				if m.target() == nil {
+					m.notice = "No task selected."
+				} else {
+					m.openCommand("mv @ ")
+				}
+				return m, nil
+			case name == "esc":
+				return m, nil
+			}
+		}
+		if (name == "r" && (m.mode == "" || m.mode == modeRoutines || m.mode == modeRecipe && m.recipe.inline)) || (name == "m" && m.mode == "") {
+			m.keyPrefix = name
+			m.taskOperator, m.count, m.resetID, m.routineDeleteID = "", 0, "", ""
+			switch {
+			case name == "m":
+				m.notice = "v rename task · Esc cancel"
+			case m.mode == modeRoutines:
+				m.notice = "e edit routine recipe · Esc cancel"
+			case m.mode == modeRecipe:
+				m.notice = "r close recipe · e edit recipe · Esc cancel"
+			default:
+				m.notice = "r show recipe · e edit recipe · Esc cancel"
+			}
+			return m, nil
+		}
+		if m.mode == modeRecipe {
+			cmd := m.recipeKey(event)
+			return m, cmd
+		}
 		if m.mode == modeNote {
 			return m.updateNote(event)
 		}
 		if m.mode == modeCommand {
 			cmd := m.edit(event)
+			if frame := m.nextRecipeFrame(); frame != nil {
+				cmd = tea.Batch(cmd, frame)
+			}
 			m.scroll()
 			return m, cmd
 		} else if m.mode == modeSearch {
@@ -376,10 +447,14 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.normalKey(event.String()) {
 				return m, tea.Quit
 			}
-			return m, nil
+			return m, m.nextRecipeFrame()
 		}
 		m.scroll()
 	default:
+		if m.mode == modeRecipe {
+			cmd := m.recipeInput(msg)
+			return m, cmd
+		}
 		if m.mode == modeNote {
 			return m.updateNote(msg)
 		}

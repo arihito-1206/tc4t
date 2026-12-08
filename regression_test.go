@@ -132,7 +132,7 @@ func TestRenameCompletesTaskTitleWithoutCopyingOtherFields(t *testing.T) {
 				{ID: "deleted", Title: "Review Later", Deleted: true},
 			})
 			if command == "shortcut" {
-				m = sectionPress(m, 'l', 'r')
+				m = sectionPress(m, 'l', 'm', 'v')
 				m = typeText(m, "re")
 			} else {
 				m = sectionPress(m, ':')

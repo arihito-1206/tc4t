@@ -105,6 +105,12 @@ func (m terminal) View() tea.View {
 		view.Cursor, view.AltScreen = noteCursor, true
 		return view
 	}
+	if m.mode == modeRecipe && !m.recipe.inline {
+		raw, cursor := m.renderRecipe(width)
+		view := tea.NewView(raw)
+		view.Cursor, view.AltScreen = cursor, true
+		return view
+	}
 	raw := m.render(width)
 	if m.mode == modeCommand || m.mode == modeSearch {
 		_, x := m.commandLine(width)
@@ -217,6 +223,10 @@ func (m terminal) sectionCapacityForView(fullDayList func() taskList, filtered b
 }
 
 func (m terminal) render(width int) string {
+	if m.mode == modeRecipe && !m.recipe.inline {
+		raw, _ := m.renderRecipe(width)
+		return raw
+	}
 	if m.mode == modeEstimateReview {
 		return m.renderEstimateReview(width)
 	}
@@ -256,6 +266,9 @@ func (m terminal) render(width int) string {
 	for i, s := range summaryLines {
 		if i == 0 && running != nil {
 			fmt.Fprintln(&b, runningBand("  ▶ "+s, min(width, 90)))
+			if m.mode == modeRecipe && m.recipe.inline && running.ID == m.recipe.target.taskID && (!m.list || taskIndex(rows, running.ID) < 0) {
+				m.drawInlineRecipe(line)
+			}
 			continue
 		}
 		if i == 1 && strings.Contains(s, " | Day ends ") {
@@ -395,7 +408,11 @@ func (m terminal) renderCommandMode(b *strings.Builder, line func(string), list 
 // renderTaskList draws the normal-mode footer hint and, when the task list is
 // open, the section headers, column header, and rows themselves.
 func (m terminal) renderTaskList(b *strings.Builder, line func(string), headerLine func(string), list taskList, rows, dayRows []*task, forecast output, width int) {
-	line("  s start/finish | n note | l list | L section | t timeline | a add | ? help | q quit")
+	if m.mode == modeRecipe && m.recipe.inline {
+		line("  Recipe · j/k select · Space check · n note · i edit · a add · rr close")
+	} else {
+		line("  s start/finish | :recipe | n note | l list | L section | t timeline | a add | ? help | q quit")
+	}
 	if !m.list {
 		return
 	}
@@ -505,6 +522,9 @@ func (m terminal) renderTaskList(b *strings.Builder, line func(string), headerLi
 			if task.Project != "" {
 				details = append(details, "Project "+task.Project)
 			}
+			if len(task.Recipe) > 0 {
+				details = append(details, fmt.Sprintf("Recipe %d/%d", checkedRecipeSteps(task.Recipe), len(task.Recipe)))
+			}
 			if len(details) > 0 {
 				detail := "           └ " + strings.Join(details, " │ ")
 				if doneForeground != "" {
@@ -515,8 +535,19 @@ func (m terminal) renderTaskList(b *strings.Builder, line func(string), headerLi
 				}
 			}
 		}
+		if m.mode == modeRecipe && m.recipe.inline && task.ID == m.recipe.target.taskID {
+			m.drawInlineRecipe(line)
+		}
 	}, visibleCapacity)
-	line("  j/k select | f focus | J/K move | P project | b section | / filter | yy copy | dd cut | p paste | U undo")
+	if m.mode == modeRecipe && m.recipe.inline {
+		if t := m.recipe.target.task(m.data); t != nil {
+			if _, ok := m.data.Routines[t.RoutineID]; ok {
+				line("  R edit original routine")
+			}
+		}
+		return
+	}
+	line("  j/k select | :recipe | f focus | J/K move | P project | b section | / filter | yy copy | dd cut | p paste | U undo")
 }
 
 func runningBand(text string, width int) string {
