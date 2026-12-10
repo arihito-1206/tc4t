@@ -206,7 +206,7 @@ var helpLines = func() []string {
 		"", "LIST", "  l           Toggle task list", "  t           Open timeline", "  j / k       Select next / previous", "  J / K       Move a pending task across rows or sections", "  g / G       First / last task",
 		"  f           Jump to the running task or first unstarted task in the current section",
 		"  FORECAST    Estimated start in today's task order (? = unknown work omitted)",
-		"  /           Filter tasks by title or project", "              Enter applies, Esc cancels or clears", "  dd / 3dd    Cut one / three tasks", "  yy / 3yy    Copy one / three tasks without execution history", "  p           Paste copied or cut tasks after selection", "  U           Undo latest deletion",
+		"  /           Filter tasks or routines by title or project", "              Enter applies, Esc cancels or clears", "  dd / 3dd    Cut one / three tasks", "  yy / 3yy    Copy one / three tasks without execution history", "  p           Paste copied or cut tasks after selection", "  U           Undo latest deletion",
 		"  L           Toggle current section (Esc to close)", "  b           Choose a section for the task or routine",
 		"  v then J/K  Reorder routines or move them across sections",
 		"  v then P    Set the default project for a routine",

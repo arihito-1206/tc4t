@@ -297,10 +297,10 @@ func (m terminal) render(width int) string {
 		}
 	}
 	line(strings.Repeat("-", min(width, 90)))
-	switch m.mode {
-	case modeRoutines:
-		m.drawRoutines(line, headerLine, width)
-	case modeCommand:
+	switch {
+	case m.showingRoutines():
+		m.drawRoutines(&b, line, headerLine, width)
+	case m.mode == modeCommand:
 		m.renderCommandMode(&b, line, list, width)
 	default:
 		m.renderTaskList(&b, line, headerLine, list, rows, dayRows, forecast, width)
@@ -309,6 +309,18 @@ func (m terminal) render(width int) string {
 		line("  " + m.notice)
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+func (m terminal) drawListFilter(b *strings.Builder, line func(string), view uiMode, query string, matches, width int) {
+	if m.searching(view) {
+		input, _ := m.commandLine(width)
+		if hint := fmt.Sprintf("  %d matches | Enter apply · Esc cancel", matches); ansi.StringWidth(input)+ansi.StringWidth(hint) <= width {
+			input += hint
+		}
+		fmt.Fprintln(b, input)
+	} else if query != "" {
+		line(fmt.Sprintf("  %d matches | / edit · Esc clear | Filter: %s", matches, query))
+	}
 }
 
 // renderCommandMode draws the command/search input line together with whatever
@@ -452,15 +464,7 @@ func (m terminal) renderTaskList(b *strings.Builder, line func(string), headerLi
 	}
 	titleWidth := max(8, min(60, width-otherColumns))
 	line(fmt.Sprintf("  %-7s  %-*s     EST  %s%-11s  %-11s  ELAPSED", "STATE", titleWidth, "TASK", forecastHeader, "START", "END"))
-	if m.mode == modeSearch {
-		input, _ := m.commandLine(width)
-		if hint := fmt.Sprintf("  %d matches | Enter apply · Esc cancel", len(rows)); ansi.StringWidth(input)+ansi.StringWidth(hint) <= width {
-			input += hint
-		}
-		fmt.Fprintln(b, input)
-	} else if query != "" {
-		line(fmt.Sprintf("  %d matches | / edit · Esc clear | Filter: %s", len(rows), query))
-	}
+	m.drawListFilter(b, line, "", query, len(rows), width)
 	if len(rows) == 0 {
 		if query != "" {
 			line("  No matching tasks.")

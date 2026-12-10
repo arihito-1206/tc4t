@@ -46,7 +46,7 @@ func (m *terminal) finishStartupSync(err error) {
 		m.selectTask(selected.ID)
 	}
 	m.scroll()
-	if m.mode == modeRoutines {
+	if m.showingRoutines() {
 		m.scrollRoutines()
 	}
 	if m.mode == modeNote && m.noteTask() != nil {

@@ -66,9 +66,9 @@ type terminal struct {
 	taskOperator                                         string
 	yanked                                               []taskCopy
 	// mode is the screen that owns the keyboard; "" is the task list or focus view.
-	// commandReturn is the mode to restore when command input closes.
+	// commandReturn is the mode to restore when command or search input closes.
 	mode, commandReturn      uiMode
-	filter                   string
+	filter, routineFilter    string
 	routineDeleteID, resetID string
 	note                     noteEditor
 }
@@ -198,10 +198,30 @@ func (m terminal) visibleRows() []*task {
 }
 
 func (m terminal) taskFilter() string {
-	if m.mode == modeSearch {
+	return m.listFilter("")
+}
+
+func (m terminal) listFilter(view uiMode) string {
+	if m.searching(view) {
 		return strings.TrimSpace(m.input)
 	}
+	if view == modeRoutines {
+		return m.routineFilter
+	}
 	return m.filter
+}
+
+func (m terminal) searching(view uiMode) bool {
+	return m.mode == modeSearch && m.commandReturn == view
+}
+
+func (m terminal) showingRoutines() bool {
+	return m.mode == modeRoutines || m.searching(modeRoutines)
+}
+
+func matchesListFilter(title, project, query string) bool {
+	return strings.Contains(strings.ToLower(title), query) ||
+		strings.Contains(strings.ToLower(project), query)
 }
 
 func (m terminal) taskList() taskList {
@@ -222,8 +242,7 @@ func (m terminal) taskListFor(rows []*task, query string, remainingOnly bool) ta
 	if query != "" {
 		query = strings.ToLower(query)
 		rows = slices.DeleteFunc(rows, func(t *task) bool {
-			return !strings.Contains(strings.ToLower(t.Title), query) &&
-				!strings.Contains(strings.ToLower(t.Project), query)
+			return !matchesListFilter(t.Title, t.Project, query)
 		})
 	}
 	sections := m.app.sections
@@ -243,7 +262,7 @@ func (m terminal) taskListFor(rows []*task, query string, remainingOnly bool) ta
 		return taskSection(t, sections, m.now)
 	})
 	if query != "" {
-		list.groups = slices.DeleteFunc(list.groups, func(g sectionGroup) bool { return g.start == g.end })
+		list.hideEmptySections()
 	}
 	return list
 }
@@ -275,18 +294,27 @@ func (m *terminal) pageList(list taskList, step int) {
 }
 
 func (m terminal) room() int {
+	mode := m.mode
+	if mode == modeSearch {
+		mode = m.commandReturn
+	}
+	return m.listRoom(mode)
+}
+
+func (m terminal) listRoom(mode uiMode) int {
 	height := m.height
 	if height == 0 {
 		height = 24
 	}
 	reserved := 12
-	if m.mode == modeRecipe && m.recipe.inline {
+	if mode == modeRecipe && m.recipe.inline {
 		reserved += m.inlineStepRows()
 	}
-	if m.mode == modeSearch || (m.mode == "" && m.list && m.filter != "") {
+	if m.searching(mode) || (mode == "" && m.list && m.filter != "") ||
+		(mode == modeRoutines && m.routineFilter != "") {
 		reserved++
 	}
-	if m.sectionID != "" && m.mode != modeRoutines {
+	if m.sectionID != "" && mode != modeRoutines {
 		reserved += sectionHeaderHeight
 	}
 	return max(1, height-reserved)
@@ -325,7 +353,7 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = event.Width, event.Height
 		m.scroll()
-		if m.mode == modeRoutines {
+		if m.showingRoutines() || (m.mode == modeCommand && m.commandReturn == modeRoutines) {
 			m.scrollRoutines()
 		}
 		if m.mode == modeNote {
@@ -349,6 +377,9 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				m.selected, m.offset = 0, 0
 				m.scroll()
+				if m.showingRoutines() {
+					m.scrollRoutines()
+				}
 			} else {
 				m.notice = err.Error()
 			}
@@ -371,8 +402,7 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return r
 			}, event.Content))
 			if m.mode == modeSearch && m.input != before {
-				m.selected, m.offset = 0, 0
-				m.scroll()
+				m.resetSearchSelection(m.commandReturn)
 			}
 			m.suggestion, m.suggestionActive = 0, false
 		}
@@ -433,10 +463,15 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if frame := m.nextRecipeFrame(); frame != nil {
 				cmd = tea.Batch(cmd, frame)
 			}
-			m.scroll()
+			if m.mode == modeRoutines {
+				m.scrollRoutines()
+			} else {
+				m.scroll()
+			}
 			return m, cmd
 		} else if m.mode == modeSearch {
 			m.editSearch(event)
+			return m, nil
 		} else if m.mode == modeEstimateReview {
 			m.estimateReviewKey(event.String())
 		} else if m.mode == modeRoutines {

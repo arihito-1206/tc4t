@@ -12,9 +12,25 @@ import (
 type routineList = sectionList[string]
 
 func (m terminal) routineList() routineList {
-	return groupSections(m.data.Order, m.app.sections, func(id string) string {
+	return m.routineListFor(m.listFilter(modeRoutines))
+}
+
+func (m terminal) routineListFor(query string) routineList {
+	order := m.data.Order
+	if query != "" {
+		query = strings.ToLower(query)
+		order = slices.DeleteFunc(slices.Clone(order), func(id string) bool {
+			r := m.data.Routines[id]
+			return !matchesListFilter(r.Title, r.Project, query)
+		})
+	}
+	list := groupSections(order, m.app.sections, func(id string) string {
 		return m.data.Routines[id].SectionID
 	})
+	if query != "" {
+		list.hideEmptySections()
+	}
+	return list
 }
 
 func (m *terminal) selectRoutine(id string) {
@@ -30,15 +46,15 @@ func (m *terminal) scrollRoutines() {
 }
 
 func (m *terminal) scrollRoutineList(list routineList) {
-	m.routineIndex, m.routineOffset = list.reveal(m.routineIndex, m.routineOffset, m.room())
+	m.routineIndex, m.routineOffset = list.reveal(m.routineIndex, m.routineOffset, m.listRoom(modeRoutines))
 }
 
 func (m *terminal) pageRoutines(list routineList, step int) {
-	m.routineIndex, m.routineOffset = list.page(m.routineIndex, m.routineOffset, m.room(), step)
+	m.routineIndex, m.routineOffset = list.page(m.routineIndex, m.routineOffset, m.listRoom(modeRoutines), step)
 }
 
 func (m terminal) routineTarget(list routineList) string {
-	if !list.visible(m.routineIndex, m.routineOffset, m.room()) {
+	if !list.visible(m.routineIndex, m.routineOffset, m.listRoom(modeRoutines)) {
 		return ""
 	}
 	return list.rows[m.routineIndex]
@@ -60,7 +76,19 @@ func (m *terminal) routineKey(key string) {
 		}
 	}
 	switch key {
-	case "esc", "v", "q":
+	case "/":
+		m.openSearch()
+		m.scrollRoutines()
+		return
+	case "esc":
+		if m.routineFilter != "" {
+			id := m.routineTarget(list)
+			m.routineFilter, m.notice = "", ""
+			m.selectRoutine(id)
+			return
+		}
+		fallthrough
+	case "v", "q":
 		m.mode, m.notice = "", ""
 		return
 	case ":":
@@ -128,8 +156,13 @@ func (m *terminal) moveRoutine(list routineList, key string) {
 	if key == "K" {
 		step, position, direction = -1, "before", "up"
 	}
-	next := m.routineIndex + step
-	groupIndex := list.groupOf(m.routineIndex)
+	// Reorder against the same neighbors even when some rows are filtered out.
+	if m.routineFilter != "" {
+		list = m.routineListFor("")
+	}
+	index := slices.Index(list.rows, id)
+	next := index + step
+	groupIndex := list.groupOf(index)
 	if groupIndex < 0 {
 		if next >= 0 && next < len(list.rows) && m.execute("routine-move", id, direction) {
 			m.selectRoutine(id)
@@ -161,17 +194,21 @@ func (m *terminal) moveRoutine(list routineList, key string) {
 	}
 }
 
-func (m terminal) drawRoutines(line, headerLine func(string), width int) {
-	line("  ROUTINES | j/k select | :recipe-edit | J/K move | b section | T time | e estimate | c category | P project | dd delete | Esc back")
+func (m terminal) drawRoutines(b *strings.Builder, line, headerLine func(string), width int) {
+	line("  ROUTINES | j/k select | / filter | :recipe-edit | J/K move | b section | T time | e estimate | c category | P project | dd delete | Esc back")
 	list := m.routineList()
+	query := m.listFilter(modeRoutines)
+	m.drawListFilter(b, line, modeRoutines, query, len(list.rows), width)
 	repeatWidth := min(27, max(7, width/3))
 	nameWidth := max(8, width-repeatWidth-14)
-	if len(list.rows) == 0 {
+	if len(list.rows) == 0 && query != "" {
+		line("  No matching routines.")
+	} else if len(list.rows) == 0 {
 		line("  No routines yet. Select a task and press R.")
 	} else {
 		line(fmt.Sprintf("  %-*s  %-*s %6s", nameWidth, "TASK", repeatWidth, "REPEATS", "EST"))
 	}
-	list.draw(m.routineOffset, m.room(), width, headerLine, func(i int, id string) {
+	list.draw(m.routineOffset, m.listRoom(modeRoutines), width, headerLine, func(i int, id string) {
 		r := m.data.Routines[id]
 		repeat := r.repeatLabel()
 		if len(list.groups) == 0 && r.SectionID != "" {

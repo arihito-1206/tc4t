@@ -277,21 +277,50 @@ func (m *terminal) insertCommandText(value string) {
 	m.inputCursor += len(value)
 }
 
+func (m *terminal) openSearch() {
+	m.openCommand(m.listFilter(m.mode))
+	m.mode = modeSearch
+}
+
 func (m *terminal) editSearch(key tea.KeyPressMsg) {
+	view := m.commandReturn
 	switch key.String() {
 	case "enter":
-		m.filter = m.taskFilter()
-		m.mode, m.input, m.inputCursor = "", "", 0
+		if view == modeRoutines {
+			m.routineFilter = m.listFilter(view)
+		} else {
+			m.filter = m.listFilter(view)
+		}
+		m.closeSearch()
+		if view == modeRoutines {
+			m.scrollRoutines()
+		} else {
+			m.scroll()
+		}
 	case "esc":
-		m.mode, m.input, m.inputCursor = "", "", 0
-		m.selected, m.offset = 0, 0
+		m.closeSearch()
+		m.resetSearchSelection(view)
 	default:
 		before := m.input
 		m.edit(key)
 		if before != m.input {
-			m.selected, m.offset = 0, 0
+			m.resetSearchSelection(view)
 		}
 	}
+}
+
+func (m *terminal) closeSearch() {
+	m.mode, m.commandReturn, m.input, m.inputCursor = m.commandReturn, "", "", 0
+}
+
+func (m *terminal) resetSearchSelection(view uiMode) {
+	if view == modeRoutines {
+		m.routineIndex, m.routineOffset = 0, 0
+		m.scrollRoutines()
+		return
+	}
+	m.selected, m.offset = 0, 0
+	m.scroll()
 }
 
 func (m terminal) inputPrompt() string {

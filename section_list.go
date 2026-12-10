@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -49,6 +50,10 @@ func (l *sectionList[T]) add(s section, members []T) {
 	start := len(l.rows)
 	l.rows = append(l.rows, members...)
 	l.groups = append(l.groups, sectionGroup{section: s, start: start, end: len(l.rows)})
+}
+
+func (l *sectionList[T]) hideEmptySections() {
+	l.groups = slices.DeleteFunc(l.groups, func(g sectionGroup) bool { return g.start == g.end })
 }
 
 func (l sectionList[T]) groupOf(index int) int {

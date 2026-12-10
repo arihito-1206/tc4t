@@ -186,8 +186,8 @@ func (m *terminal) normalKey(key string) bool {
 	case "q":
 		return true
 	case "/":
-		m.mode, m.list, m.input, m.notice = modeSearch, true, m.filter, ""
-		m.inputCursor = len(m.input)
+		m.list = true
+		m.openSearch()
 	case "esc":
 		m.notice = ""
 		if m.filter != "" {

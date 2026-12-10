@@ -85,6 +85,60 @@ func TestRoutineViewportPagesThroughEmptyGroups(t *testing.T) {
 	}
 }
 
+func TestRoutineSearchAndEditing(t *testing.T) {
+	now := time.Now()
+	day := now.Format(dateLayout)
+	repo := repository{path: filepath.Join(t.TempDir(), "tasks.json")}
+	data := &state{Schema: 1, Tasks: []*task{
+		{ID: "task", Day: day, Title: "Personal task", State: "pending", SectionID: "morning"},
+	}, Order: []string{"read", "hidden", "cards", "dinner"}, Routines: map[string]routine{
+		"read":   {ID: "read", Title: "Read English", SectionID: "morning"},
+		"hidden": {ID: "hidden", Title: "Breakfast", SectionID: "morning"},
+		"cards":  {ID: "cards", Title: "Flashcards", Project: "320.English", SectionID: "morning"},
+		"dinner": {ID: "dinner", Title: "Dinner", SectionID: "evening"},
+	}}
+	if err := repo.save(data); err != nil {
+		t.Fatal(err)
+	}
+	m := terminal{data: data, day: day, now: now, width: 100, height: 18,
+		list: true, sectionID: "morning", filter: "Personal", app: application{store: repo, sections: []section{
+			{ID: "morning", Name: "Morning", Start: "06:00", End: "12:00"},
+			{ID: "evening", Name: "Evening", Start: "18:00", End: "24:00"},
+		}},
+	}
+	m = sectionPress(m, 'v', '/')
+	next, _ := m.Update(tea.PasteMsg{Content: "eNGLISH"})
+	m = next.(terminal)
+	list := m.routineList()
+	if view := m.View(); view.Cursor == nil || !strings.Contains(view.Content, "2 matches") ||
+		!slices.Equal(list.rows, []string{"read", "cards"}) || len(list.groups) != 1 {
+		t.Fatalf("expected live title and project matches in one section: %+v", list)
+	}
+	m = sectionPress(m, tea.KeyEnter, '/', 'x')
+	if view := m.render(100); !strings.Contains(view, "No matching routines.") {
+		t.Fatalf("missing empty search state:\n%s", view)
+	}
+	m = sectionPress(m, tea.KeyEsc, 'j', 'K')
+	if m.mode != modeRoutines || m.routineFilter != "eNGLISH" || m.routineTarget(m.routineList()) != "cards" ||
+		!slices.Equal(m.data.Order, []string{"read", "cards", "hidden", "dinner"}) {
+		t.Fatalf("move must use the hidden neighbor and retain selection: %v, %s", m.data.Order, m.notice)
+	}
+	m = typeText(sectionPress(m, ':'), "routine-project @ -")
+	m = sectionPress(m, tea.KeyEnter)
+	if m.mode != modeRoutines || m.data.Routines["cards"].Project != "" ||
+		m.routineTarget(m.routineList()) != "read" {
+		t.Fatalf("filtered edit targeted the wrong row or left a stale selection: %s", m.notice)
+	}
+	m = sectionPress(m, tea.KeyEsc)
+	if m.mode != modeRoutines || m.routineFilter != "" || len(m.routineList().rows) != 4 {
+		t.Fatal("clearing the filter should keep the routine list open")
+	}
+	m = sectionPress(m, tea.KeyEsc)
+	if m.mode != "" || m.filter != "Personal" || len(m.visibleRows()) != 1 {
+		t.Fatal("routine search changed the task filter")
+	}
+}
+
 func TestRoutineProjectEditingReturnsToRoutineList(t *testing.T) {
 	now := time.Now()
 	day := now.Format(dateLayout)
