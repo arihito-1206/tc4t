@@ -77,9 +77,9 @@ func resolveProjectNote(root, relative string, allowNew bool) (string, error) {
 	return path, nil
 }
 
-func (m *terminal) openProjectNote(path string) (tea.Cmd, error) {
+func (m *terminal) openProjectNote(view uiMode, path string) (tea.Cmd, error) {
 	var project string
-	if m.commandReturn == modeRoutines {
+	if view == modeRoutines {
 		id := m.routineTarget(m.routineList())
 		project = m.data.Routines[id].Project
 	} else if task := m.target(); task != nil {

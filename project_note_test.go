@@ -68,7 +68,7 @@ func TestProjectNoteRejectsRelinking(t *testing.T) {
 			ProjectNotes: map[string]string{"Example": "Original.md"},
 		},
 	}
-	if cmd, err := m.openProjectNote("Replacement.md"); cmd != nil || err == nil || err.Error() != "note already linked; use :project-note to open it" {
+	if cmd, err := m.openProjectNote("", "Replacement.md"); cmd != nil || err == nil || err.Error() != "note already linked; use :project-note to open it" {
 		t.Fatalf("expected relink rejection, got %v", err)
 	}
 }

@@ -202,7 +202,7 @@ func commandUsage(input string) string {
 var helpLines = func() []string {
 	lines := []string{
 		"TASKS",
-		"  s / Enter   Start at the last end today, or finish now", "  Alt+s       Start now", "              Starting another task queues remaining work", "              On Done, start a copy", "  I           Interrupt with an untitled task", "  a           Add a task", "  n           Open task notes",
+		"  s / Enter   Start at the last end today, or finish now", "  Alt+s       Start now", "              Starting another task queues remaining work", "              On Done, start a copy", "  I           Interrupt with an untitled task", "  a           Add a task", "  n           Open task notes", "  O           Open selected task or routine project note in Vim",
 		"", "LIST", "  l           Toggle task list", "  t           Open timeline", "  j / k       Select next / previous", "  J / K       Move a pending task across rows or sections", "  g / G       First / last task",
 		"  f           Jump to the running task or first unstarted task in the current section",
 		"  FORECAST    Estimated start in today's task order (? = unknown work omitted)",

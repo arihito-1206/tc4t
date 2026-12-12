@@ -474,6 +474,13 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		} else if m.mode == modeEstimateReview {
 			m.estimateReviewKey(event.String())
+		} else if name == "O" && (m.mode == "" || m.mode == modeRoutines) {
+			cmd, err := m.openProjectNote(m.mode, "")
+			m.notice = ""
+			if err != nil {
+				m.notice = err.Error()
+			}
+			return m, cmd
 		} else if m.mode == modeRoutines {
 			m.routineKey(event.String())
 		} else if m.mode == modeSectionPicker {

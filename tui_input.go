@@ -99,7 +99,7 @@ func (m *terminal) edit(key tea.KeyPressMsg) tea.Cmd {
 		rawCommand, args := parts[0], parts[1:]
 		cmd := normalizeProjectCommand(rawCommand)
 		if cmd == "project-note" {
-			open, err := m.openProjectNote(strings.TrimSpace(strings.TrimPrefix(input, rawCommand)))
+			open, err := m.openProjectNote(m.commandReturn, strings.TrimSpace(strings.TrimPrefix(input, rawCommand)))
 			if err != nil {
 				m.notice = err.Error()
 				return nil
