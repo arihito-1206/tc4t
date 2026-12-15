@@ -35,42 +35,43 @@ type taskFieldEdit struct {
 }
 
 type terminal struct {
-	noteReturn                                           uiMode
-	keyPrefix                                            string
-	recipe                                               recipePanel
-	projectNotesRoot                                     string
-	dayEndTarget                                         string
-	startupSync, backup                                  tea.Cmd
-	backingUp                                            bool
-	endEdit                                              *task
-	fieldEdit                                            *taskFieldEdit
-	timelineOffset                                       int
-	helpOffset                                           int
-	suggestion                                           int
-	suggestionActive                                     bool
-	addSource                                            *task
-	estimateHint                                         *estimateSuggestion
-	estimateReview                                       []routineEstimateChange
-	estimateReviewCursor                                 int
-	inputCursor                                          int
-	routineOffset                                        int
-	app                                                  application
-	data                                                 *state
-	sectionID                                            string
-	picker                                               sectionPicker
-	day                                                  string
-	now                                                  time.Time
-	pinned, splash, list, planning                       bool
-	selected, offset, routineIndex, width, height, count int
-	input, notice, noteID, noteDay                       string
-	taskOperator                                         string
-	yanked                                               []taskCopy
+	noteReturn                                    uiMode
+	keyPrefix                                     string
+	recipe                                        recipePanel
+	projectNotesRoot                              string
+	dayEndTarget                                  string
+	startupSync, backup                           tea.Cmd
+	backingUp                                     bool
+	endEdit                                       *task
+	fieldEdit                                     *taskFieldEdit
+	timelineOffset                                int
+	helpOffset                                    int
+	suggestion                                    int
+	suggestionActive                              bool
+	addSource                                     *task
+	estimateHint                                  *estimateSuggestion
+	estimateReview                                []routineEstimateChange
+	estimateReviewCursor                          int
+	inputCursor                                   int
+	routineOffset                                 int
+	app                                           application
+	data                                          *state
+	sectionID                                     string
+	picker                                        sectionPicker
+	day                                           string
+	now                                           time.Time
+	pinned, splash, list, planning                bool
+	selected, offset, routineIndex, width, height int
+	input, notice, noteID, noteDay                string
+	operator                                      listOperator
+	routineClipboard                              routineClipboard
+	yanked                                        []taskCopy
 	// mode is the screen that owns the keyboard; "" is the task list or focus view.
 	// commandReturn is the mode to restore when command or search input closes.
-	mode, commandReturn      uiMode
-	filter, routineFilter    string
-	routineDeleteID, resetID string
-	note                     noteEditor
+	mode, commandReturn   uiMode
+	filter, routineFilter string
+	resetID               string
+	note                  noteEditor
 }
 
 // clock fires just after each whole second, the finest unit the screen shows.
@@ -161,8 +162,8 @@ func (m *terminal) showDay(day string, pinned bool) {
 	}
 	// Landing on today follows midnight again, exactly like Alt+t.
 	m.data, m.day, m.pinned = s, day, pinned && day != m.now.Format(dateLayout)
-	m.selected, m.offset, m.count = 0, 0, 0
-	m.taskOperator, m.keyPrefix = "", ""
+	m.selected, m.offset = 0, 0
+	m.operator, m.keyPrefix = listOperator{}, ""
 	m.list = true
 	m.scroll()
 }
@@ -371,9 +372,9 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.mode = ""
 				}
 				m.day, m.data = next, s
-				if m.taskOperator != "" || m.count != 0 || m.keyPrefix != "" {
+				if m.operator != (listOperator{}) || m.keyPrefix != "" {
 					m.keyPrefix = ""
-					m.taskOperator, m.count, m.notice = "", 0, ""
+					m.operator, m.notice = listOperator{}, ""
 				}
 				m.selected, m.offset = 0, 0
 				m.scroll()
@@ -438,7 +439,7 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if (name == "r" && (m.mode == "" || m.mode == modeRoutines || m.mode == modeRecipe && m.recipe.inline)) || (name == "m" && m.mode == "") {
 			m.keyPrefix = name
-			m.taskOperator, m.count, m.resetID, m.routineDeleteID = "", 0, "", ""
+			m.operator, m.resetID = listOperator{}, ""
 			switch {
 			case name == "m":
 				m.notice = "v rename task · Esc cancel"
@@ -475,6 +476,7 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else if m.mode == modeEstimateReview {
 			m.estimateReviewKey(event.String())
 		} else if name == "O" && (m.mode == "" || m.mode == modeRoutines) {
+			m.operator = listOperator{}
 			cmd, err := m.openProjectNote(m.mode, "")
 			m.notice = ""
 			if err != nil {

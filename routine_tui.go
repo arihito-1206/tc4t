@@ -62,18 +62,16 @@ func (m terminal) routineTarget(list routineList) string {
 
 func (m *terminal) routineKey(key string) {
 	list := m.routineList()
-	if id := m.routineDeleteID; id != "" {
-		m.routineDeleteID, m.notice = "", ""
-		if key == "d" {
-			if m.execute("routine-delete", id) {
-				m.notice = "Routine deleted."
-				m.scrollRoutines()
-			}
-			return
-		}
-		if key == "esc" {
-			return
-		}
+	id := m.routineTarget(list)
+	result := m.listOperation(key, id, len(list.rows)+1, true, "cut", "dd cut · yy copy")
+	if result.key != "" {
+		m.applyRoutineOperator(result.key, selectedRange(list.rows, m.routineIndex, result.count))
+	}
+	if result.consumed {
+		return
+	}
+	if m.operator.count != 0 {
+		m.operator, m.notice = listOperator{}, ""
 	}
 	switch key {
 	case "/":
@@ -134,11 +132,11 @@ func (m *terminal) routineKey(key string) {
 			m.openCommand("routine-project " + id + " ")
 		}
 		return
-	case "d":
-		if id := m.routineTarget(list); id != "" {
-			m.routineDeleteID = id
-			m.notice = "Press d again to delete the routine | Esc cancels"
-		}
+	case "p":
+		m.pasteRoutines(id)
+		return
+	case "U":
+		m.undoRoutineCut()
 		return
 	case "J", "K":
 		m.moveRoutine(list, key)
@@ -195,7 +193,7 @@ func (m *terminal) moveRoutine(list routineList, key string) {
 }
 
 func (m terminal) drawRoutines(b *strings.Builder, line, headerLine func(string), width int) {
-	line("  ROUTINES | j/k select | / filter | :recipe-edit | J/K move | b section | T time | e estimate | c category | P project | dd delete | Esc back")
+	line("  ROUTINES | dd cut | yy copy | p paste | U undo | / filter | j/k select | J/K move | b section | T time | e estimate | c category | P project | :recipe-edit | Esc back")
 	list := m.routineList()
 	query := m.listFilter(modeRoutines)
 	m.drawListFilter(b, line, modeRoutines, query, len(list.rows), width)

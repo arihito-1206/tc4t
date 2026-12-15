@@ -16,11 +16,11 @@ import (
 )
 
 type noteEditor struct {
-	draft                                   textarea.Model
-	history                                 viewport.Model
-	selected, editing                       int
-	original                                note
-	historyFocus, panePrefix, deletePending bool
+	draft                    textarea.Model
+	history                  viewport.Model
+	selected, editing        int
+	original                 note
+	historyFocus, panePrefix bool
 }
 
 func (m *terminal) openTaskNote(target *task) {
@@ -120,23 +120,24 @@ func (m *terminal) revealNote() {
 func (m terminal) updateNote(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if k, ok := msg.(tea.KeyPressMsg); ok {
 		name := k.String()
-		if m.note.deletePending {
-			m.note.deletePending = false
-			m.notice = ""
-			if name == "esc" {
-				return m, nil
+		if m.note.historyFocus && !m.note.panePrefix {
+			t := m.noteTask()
+			index := m.note.selected
+			target := ""
+			if m.note.editing < 0 && t != nil && index >= 0 && index < len(t.Notes) {
+				entry := t.Notes[index]
+				target = strconv.Itoa(index) + ":" + entry.At.Format(time.RFC3339Nano) + ":" + entry.Text
 			}
-			if name == "d" {
-				t := m.noteTask()
-				index := m.note.selected
-				if t != nil && index >= 0 && index < len(t.Notes) {
-					entry := t.Notes[index]
-					if m.executeDay(m.noteDay, "delete-note", m.noteID, strconv.Itoa(index+1), entry.At.Format(time.RFC3339Nano), entry.Text) {
-						m.note.selected = min(index, len(t.Notes)-2)
-						m.revealNote()
-						m.notice = "Comment deleted."
-					}
+			result := m.listOperation(name, target, 0, false, "delete this comment", "")
+			if result.key == "d" {
+				entry := t.Notes[index]
+				if m.executeDay(m.noteDay, "delete-note", m.noteID, strconv.Itoa(index+1), entry.At.Format(time.RFC3339Nano), entry.Text) {
+					m.note.selected = min(index, len(t.Notes)-2)
+					m.revealNote()
+					m.notice = "Comment deleted."
 				}
+			}
+			if result.consumed {
 				return m, nil
 			}
 		}
@@ -192,9 +193,7 @@ func (m terminal) updateNote(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case "d":
 				if m.note.editing >= 0 {
 					m.notice = "Finish editing before deleting another comment."
-				} else if t != nil && m.note.selected >= 0 && m.note.selected < len(t.Notes) {
-					m.note.deletePending = true
-					m.notice = "Press d again to delete this comment | Esc cancels"
+
 				}
 			case "e", "enter":
 				if t != nil && m.note.selected >= 0 && m.note.selected < len(t.Notes) {

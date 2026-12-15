@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -94,32 +93,20 @@ func (m *terminal) handleListPrefix(key string, rows []*task, target *task) bool
 	if !m.list {
 		return false
 	}
-	if operator := m.taskOperator; operator != "" {
-		count := max(1, m.count)
-		m.count, m.taskOperator, m.notice = 0, "", ""
-		if key == operator && target != nil {
-			end := m.selected + min(count, len(rows)-m.selected)
-			m.applyTaskOperator(operator, rows[m.selected:end])
-			return true
-		}
-		return key == "esc"
+	id := ""
+	if target != nil {
+		id = target.ID
 	}
-	if digit, err := strconv.Atoi(key); err == nil && len(key) == 1 {
-		m.count = min(len(rows)+1, m.count*10+digit)
-		m.notice = fmt.Sprintf("%d | dd cut · yy copy · c category · P project · b section", m.count)
+	result := m.listOperation(key, id, len(rows)+1, true, "cut", "dd cut · yy copy · c category · P project · b section")
+	if result.key != "" {
+		m.applyTaskOperator(result.key, selectedRange(rows, m.selected, result.count))
+	}
+	if result.consumed {
 		return true
 	}
-	if (key == "d" || key == "y") && target != nil {
-		m.taskOperator = key
-		m.notice = "Press d again to cut | Esc cancels"
-		if key == "y" {
-			m.notice = "Press y again to copy | Esc cancels"
-		}
-		return true
-	}
-	if key == "P" || key == "C" || (key == "c" && m.count > 0) {
-		count := max(1, m.count)
-		m.count = 0
+	if key == "P" || key == "C" || (key == "c" && m.operator.count > 0) {
+		count := max(1, m.operator.count)
+		m.operator.count = 0
 		if target == nil {
 			m.notice = "No task selected."
 			return true
@@ -132,7 +119,7 @@ func (m *terminal) handleListPrefix(key string, rows []*task, target *task) bool
 		if field == "project" {
 			edit.current = target.Project
 		}
-		for _, t := range rows[m.selected:min(m.selected+count, len(rows))] {
+		for _, t := range selectedRange(rows, m.selected, count) {
 			edit.ids = append(edit.ids, t.ID)
 			edit.titles = append(edit.titles, t.Title)
 			if field == "project" && t.Project != edit.current {
@@ -143,8 +130,8 @@ func (m *terminal) handleListPrefix(key string, rows []*task, target *task) bool
 		m.fieldEdit = edit
 		return true
 	}
-	if m.count != 0 && key != "b" {
-		m.count, m.notice = 0, ""
+	if m.operator.count != 0 && key != "b" {
+		m.operator.count, m.notice = 0, ""
 	}
 	return false
 }
@@ -300,8 +287,8 @@ func (m *terminal) normalKey(key string) bool {
 			m.execute("reset", target.ID)
 		}
 	case "b":
-		count := max(1, m.count)
-		m.count = 0
+		count := max(1, m.operator.count)
+		m.operator.count = 0
 		if target == nil {
 			m.notice = "No task selected."
 			break

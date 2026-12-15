@@ -36,14 +36,7 @@ func (s *state) applyRoutineCommand(cmd string, args []string, sections []sectio
 		if len(args) != 1 {
 			return errInvalidCommand
 		}
-		id := args[0]
-		if _, ok := s.Routines[id]; !ok {
-			return errors.New("routine not found")
-		}
-		delete(s.Routines, id)
-		if i := slices.Index(s.Order, id); i >= 0 {
-			s.Order = slices.Delete(s.Order, i, i+1)
-		}
+		return s.deleteRoutines(args)
 	case "routine-at":
 		if len(args) != 2 {
 			return errInvalidCommand
@@ -141,5 +134,20 @@ func (s *state) applyRoutineCommand(cmd string, args []string, sections []sectio
 		r.SectionID = destination
 		s.Routines[args[0]] = r
 	}
+	return nil
+}
+
+func (s *state) deleteRoutines(ids []string) error {
+	for _, id := range ids {
+		if _, ok := s.Routines[id]; !ok {
+			return errors.New("routine not found")
+		}
+	}
+	for _, id := range ids {
+		delete(s.Routines, id)
+	}
+	s.Order = slices.DeleteFunc(s.Order, func(id string) bool {
+		return slices.Contains(ids, id)
+	})
 	return nil
 }

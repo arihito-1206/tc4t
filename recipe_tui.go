@@ -13,15 +13,15 @@ import (
 )
 
 type recipePanel struct {
-	inline, returnInline, deletePending bool
-	revealed                            int
-	target                              recipeTarget
-	title                               string
-	steps                               []recipeStep
-	index                               int
-	prompt                              string
-	input                               textinput.Model
-	parent                              *recipePanel
+	inline, returnInline bool
+	revealed             int
+	target               recipeTarget
+	title                string
+	steps                []recipeStep
+	index                int
+	prompt               string
+	input                textinput.Model
+	parent               *recipePanel
 }
 
 func (m *terminal) showRecipe(origin uiMode, edit bool, ref string) bool {
@@ -162,11 +162,6 @@ func (m *terminal) recipeKey(key tea.KeyPressMsg) tea.Cmd {
 		return m.editRecipeStep(key)
 	}
 	p.revealed = 0
-	pending := p.deletePending
-	p.deletePending = false
-	if pending {
-		m.notice = ""
-	}
 	if p.inline {
 		switch name {
 		case "n":
@@ -188,6 +183,18 @@ func (m *terminal) recipeKey(key tea.KeyPressMsg) tea.Cmd {
 			p.inline, p.returnInline = false, true
 		case "j", "down", "k", "up", "e", "R", "space", " ":
 		default:
+			return nil
+		}
+	}
+	if !p.inline {
+		target := ""
+		if p.index >= 0 && p.index < len(p.steps) {
+			target = fmt.Sprintf("%d:%s", p.index, p.steps[p.index].Text)
+		}
+		result := m.listOperation(name, target, 0, false, "delete the selected step", "")
+		if result.key == "d" {
+			name = "delete"
+		} else if result.consumed {
 			return nil
 		}
 	}
@@ -257,12 +264,7 @@ func (m *terminal) recipeKey(key tea.KeyPressMsg) tea.Cmd {
 		next := slices.Clone(p.steps)
 		next[p.index], next[dest] = next[dest], next[p.index]
 		m.writeRecipe(next, dest)
-	case "d", "delete", "backspace":
-		if name == "d" && !pending && len(p.steps) > 0 {
-			p.deletePending = true
-			m.notice = "Press d again to delete the selected step."
-			return nil
-		}
+	case "delete", "backspace":
 		if len(p.steps) > 0 {
 			next := slices.Clone(p.steps)
 			m.writeRecipe(slices.Delete(next, p.index, p.index+1), p.index)
