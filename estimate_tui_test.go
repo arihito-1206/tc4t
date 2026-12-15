@@ -106,7 +106,11 @@ func TestRoutineEstimateAllConfirmation(t *testing.T) {
 	if m.mode != modeRoutines || *m.data.Routines["r"].Minutes != old {
 		t.Fatal("cancel must return to the routine list without saving")
 	}
-	m = sectionPress(open(m), 'y')
+	m = sectionPress(open(m), ' ', 'y')
+	if m.mode != modeEstimateReview || !m.estimateReview[0].excluded || *m.data.Routines["r"].Minutes != old {
+		t.Fatal("an excluded routine must retain its estimate")
+	}
+	m = sectionPress(m, ' ', 'y')
 	if m.mode != modeRoutines || *m.data.Routines["r"].Minutes != 12 || *m.data.Routines["empty"].Minutes != old || *m.data.Tasks[1].Minutes != old {
 		t.Fatal("confirmation must update only the eligible routine default", m.notice)
 	}

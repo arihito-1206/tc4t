@@ -172,7 +172,7 @@ var commandGuides = []commandGuide{
 	{"routine-delete @|ID", "Stop generating tasks from the routine and keep saved tasks."},
 	{"section @ SECTION|-", "Assign a task to a section / - clears."},
 	{"routine-at @|ID HHMM|-", "Set the fixed start for new occurrences / - clears."},
-	{"routine-estimate-all", "Preview updates to all routine estimates (routine list)."},
+	{"routine-estimate-all", "Preview and select routine estimate updates (routine list)."},
 	{"routine-estimate @|ID MIN|-", "Set the default estimate for new occurrences / - clears."},
 	{"routine-section @|ID SECTION|-", "Set the default section for a routine / - clears."},
 	{"routine-category @|ID NAME|-", "Set the default category for a routine / - clears."},
