@@ -57,6 +57,8 @@ func (m *terminal) edit(key tea.KeyPressMsg) tea.Cmd {
 	case "ctrl+u":
 		m.addSource = nil
 		m.input, m.inputCursor = "", 0
+	case "ctrl+k":
+		m.input = m.input[:m.inputCursor]
 	case "left", "ctrl+b":
 		_, size := utf8.DecodeLastRuneInString(m.input[:m.inputCursor])
 		m.inputCursor -= size
