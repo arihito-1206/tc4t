@@ -463,13 +463,16 @@ func TestFocusJumpsWithinTaskList(t *testing.T) {
 	m := terminal{
 		app: application{sections: []section{
 			{ID: "am", Start: "00:00", End: "12:00"},
-			{ID: "pm", Start: "12:00", End: "24:00"},
+			{ID: "pm", Start: "12:00", End: "16:00"},
+			{ID: "empty", Start: "16:00", End: "18:00"},
+			{ID: "evening", Start: "18:00", End: "24:00"},
 		}},
 		data: &state{Tasks: []*task{
 			{ID: "morning", Day: day, State: "pending", SectionID: "am", Title: "Match morning"},
 			{ID: "running", Day: day, State: "running", Sessions: []session{{Start: now.Add(-time.Minute)}}},
 			{ID: "first", Day: day, State: "pending", SectionID: "pm", Title: "Match first"},
 			{ID: "second", Day: day, State: "pending", SectionID: "pm"},
+			{ID: "later", Day: day, State: "pending", SectionID: "evening", Title: "Morning later"},
 		}},
 		day: day, now: now, list: true,
 	}
@@ -479,7 +482,7 @@ func TestFocusJumpsWithinTaskList(t *testing.T) {
 	}{
 		{"", "running"},
 		{"match", "first"},
-		{"morning", "morning"},
+		{"morning", "later"},
 	} {
 		view := m
 		view.filter = tc.filter

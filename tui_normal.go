@@ -221,19 +221,8 @@ func (m *terminal) normalKey(key string) bool {
 		m.list = true
 		m.selected = len(rows) - 1
 	case "f":
-		if !m.list || m.day != m.now.Format(dateLayout) {
-			break
-		}
-		index := slices.IndexFunc(rows, func(t *task) bool { return t.State == "running" })
-		if index < 0 {
-			if section, ok := sectionAt(m.app.sections, m.now); ok {
-				index = slices.IndexFunc(rows, func(t *task) bool {
-					return t.State == "pending" && !t.legacyPaused() && t.SectionID == section.ID
-				})
-			}
-		}
-		if index >= 0 {
-			m.selected = index
+		if m.list && m.day == m.now.Format(dateLayout) {
+			m.focusNextTask(list)
 		}
 	case "J", "K":
 		if m.filter != "" {
@@ -351,6 +340,39 @@ func (m *terminal) normalKey(key string) bool {
 		}
 	}
 	return false
+}
+
+func (m *terminal) focusNextTask(list taskList) {
+	if index := slices.IndexFunc(list.rows, func(t *task) bool { return t.State == "running" }); index >= 0 {
+		m.selected = index
+		return
+	}
+	current, ok := sectionAt(m.app.sections, m.now)
+	if !ok {
+		return
+	}
+	if m.sectionID != "" {
+		full := *m
+		full.sectionID = ""
+		list = full.taskList()
+	}
+	for _, group := range list.groups {
+		if group.section.ID == "" || group.section.Start < current.Start {
+			continue
+		}
+		for i := group.start; i < group.end; i++ {
+			task := list.rows[i]
+			if task.State != "pending" || task.legacyPaused() {
+				continue
+			}
+			if m.sectionID != "" {
+				m.showList(group.section.ID, task)
+			} else {
+				m.selected = i
+			}
+			return
+		}
+	}
 }
 
 func (m *terminal) navigateTaskView(key string, target *task) {

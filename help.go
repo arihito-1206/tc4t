@@ -204,7 +204,7 @@ var helpLines = func() []string {
 		"TASKS",
 		"  s / Enter   Start at the last end today, or finish now", "  Alt+s       Start now", "              Starting another task queues remaining work", "              On Done, start a copy", "  I           Interrupt with an untitled task", "  a           Add a task", "  n           Open task notes", "  O           Open selected task or routine project note in Vim",
 		"", "LIST", "  l           Toggle task list", "  t           Open timeline", "  j / k       Select next / previous", "  J / K       Move a pending task across rows or sections", "  g / G       First / last task",
-		"  f           Jump to the running task or first unstarted task in the current section",
+		"  f           Jump to the running task or first unstarted task in this or a later section",
 		"  FORECAST    Estimated start in today's task order (? = unknown work omitted)",
 		"  /           Filter tasks or routines by title or project", "              Enter applies, Esc cancels or clears", "  dd / 3dd    Cut one / three tasks", "  yy / 3yy    Copy one / three tasks without execution history", "  p           Paste copied or cut tasks after selection", "  U           Undo latest deletion",
 		"  L           Toggle current section (Esc to close)", "  b           Choose a section for the task or routine",
