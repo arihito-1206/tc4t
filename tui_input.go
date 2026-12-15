@@ -78,176 +78,207 @@ func (m *terminal) edit(key tea.KeyPressMsg) tea.Cmd {
 		_, size := utf8.DecodeRuneInString(m.input[m.inputCursor:])
 		m.input = m.input[:m.inputCursor] + m.input[m.inputCursor+size:]
 	case "enter":
-		input := strings.TrimSpace(m.input)
-		if input == "" {
-			return nil
-		}
-		if edit := m.fieldEdit; edit != nil {
-			args := append([]string{input}, edit.ids...)
-			if m.executeDay(edit.day, "batch-"+edit.field, args...) {
-				m.fieldEdit = nil
-				m.input, m.inputCursor, m.mode = "", 0, ""
-			}
-			return nil
-		}
-		if edit := m.endEdit; edit != nil {
-			if m.executeDay(edit.Day, "set-end", edit.ID, input) {
-				m.endEdit = nil
-				m.input, m.inputCursor, m.commandReturn, m.mode = "", 0, "", ""
-			}
-			return nil
-		}
-		parts := strings.Fields(input)
-		rawCommand, args := parts[0], parts[1:]
-		cmd := normalizeProjectCommand(rawCommand)
-		if cmd == "project-note" {
-			open, err := m.openProjectNote(m.commandReturn, strings.TrimSpace(strings.TrimPrefix(input, rawCommand)))
-			if err != nil {
-				m.notice = err.Error()
-				return nil
-			}
-			m.mode, m.notice = m.commandReturn, ""
-			m.input, m.inputCursor, m.commandReturn = "", 0, ""
-			m.addSource, m.estimateHint = nil, nil
-			return open
-		}
-		if cmd == "backup" {
-			if len(args) != 0 {
-				m.notice = "backup takes no arguments"
-				return nil
-			}
-			if m.startupSync != nil {
-				m.notice = "Wait for startup sync to finish."
-				return nil
-			}
-			if m.backingUp {
-				m.notice = "Backup already in progress."
-				return nil
-			}
-			m.mode = m.commandReturn
-			m.input, m.inputCursor, m.commandReturn = "", 0, ""
-			m.addSource, m.estimateHint = nil, nil
-			m.backingUp = true
-			m.notice = "Backing up…"
-			return m.backup
-		}
-		if cmd == "routine-estimate-all" {
-			if m.commandReturn != modeRoutines || len(args) != 0 {
-				m.notice = "Use :routine-estimate-all without arguments from the routine list."
-				return nil
-			}
-			m.openEstimateReview()
-			return nil
-		}
-		if cmd == "start" && len(args) == 0 && (len(m.app.sections) > 0 || m.filter != "") {
-			next := firstPending(m.visibleRows())
-			if next != nil {
-				args = []string{next.ID}
-			} else if m.filter != "" || m.sectionID != "" {
-				m.notice = "No pending task in this section."
-				if m.filter != "" {
-					m.notice = "No pending task matches the filter."
-				}
-				return nil
-			}
-		}
-		switch {
-		case cmd == "project" && len(args) == 1 && args[0] != "@":
-			args = []string{"@", args[0]}
-		case (cmd == "project" || cmd == "routine-project") && len(args) >= 2:
-			body := strings.TrimSpace(strings.TrimPrefix(input, rawCommand))
-			args = []string{args[0], strings.TrimSpace(strings.TrimPrefix(body, args[0]))}
-		}
-		for i, arg := range args {
-			if arg == "@" && cmd != "recipe" && cmd != "recipe-edit" && cmd != "add" && (cmd != "routine-project" || i == 0 && m.commandReturn == modeRoutines) &&
-				((cmd != "project" && cmd != "rename") || i == 0) && !(cmd == "batch-project" && i == 0) {
-				if m.commandReturn == modeRoutines {
-					id := m.routineTarget(m.routineList())
-					if !isRoutineCommand(cmd) || i != 0 || id == "" {
-						m.notice = "@ requires a selected routine and a routine command."
-						return nil
-					}
-					args[i] = id
-					continue
-				}
-				target := m.target()
-				if target == nil {
-					m.notice = "No task selected."
-					return nil
-				}
-				args[i] = target.ID
-			}
-		}
-		switch cmd {
-		case "plan", "ls":
-			target := m.target()
-			m.planning = cmd == "plan"
-			if m.planning {
-				m.filter = ""
-			}
-			m.mode = ""
-			m.showList("", target)
-		case "status":
-			m.mode, m.planning, m.list, m.sectionID, m.filter = "", false, false, "", ""
-		case "help":
-			m.mode, m.helpOffset = modeHelp, 0
-		case "recipe", "recipe-edit":
-			edit := cmd == "recipe-edit"
-			if len(args) > 1 {
-				m.notice = "Use :recipe [@|ID] or :recipe-edit [@|ID]."
-				return nil
-			}
-			ref := "@"
-			if len(args) == 1 {
-				ref = args[0]
-			}
-			if !m.showRecipe(m.commandReturn, edit, ref) {
-				return nil
-			}
-		case "routines":
-			m.mode = modeRoutines
-			m.routineIndex, m.routineOffset = 0, 0
-			m.scrollRoutines()
-		case "add":
-			executeCmd, anchorID := cmd, ""
-			if m.list && m.commandReturn != modeRoutines {
-				if target := m.target(); target != nil {
-					anchorID = target.ID
-				}
-			}
-			if source := m.addSuggestionSource(input); source != nil {
-				executeCmd = "add-with-fields"
-				args = append([]string{source.Category, source.Project}, args...)
-			}
-			s, addedID, err := m.app.addTask(context.Background(), m.day, executeCmd, args, anchorID, time.Now())
-			if err != nil {
-				m.notice = err.Error()
-				return nil
-			}
-			m.data, m.mode, m.notice = s, m.commandReturn, "Saved"
-			if m.planning && taskIndex(m.visibleRows(), addedID) < 0 {
-				m.filter, m.sectionID = "", ""
-			}
-			if m.list && m.mode != modeRoutines {
-				m.selectTask(addedID)
-				m.scroll()
-			}
-		default:
-			if !m.execute(cmd, args...) {
-				return nil
-			}
-			if m.mode != modeRecipe {
-				m.mode = m.commandReturn
-			}
-		}
-		m.addSource = nil
-		m.estimateHint = nil
-		m.input, m.inputCursor, m.commandReturn = "", 0, ""
+		return m.submitCommand()
 	default:
 		if key.Text != "" {
 			m.insertCommandText(key.Text)
 		}
 	}
+	return nil
+}
+
+func (m *terminal) submitCommand() tea.Cmd {
+	input := strings.TrimSpace(m.input)
+	if input == "" {
+		return nil
+	}
+	if edit := m.fieldEdit; edit != nil {
+		args := append([]string{input}, edit.ids...)
+		if m.executeDay(edit.day, "batch-"+edit.field, args...) {
+			m.fieldEdit = nil
+			m.input, m.inputCursor, m.mode = "", 0, ""
+		}
+		return nil
+	}
+	if edit := m.endEdit; edit != nil {
+		if m.executeDay(edit.Day, "set-end", edit.ID, input) {
+			m.endEdit = nil
+			m.input, m.inputCursor, m.commandReturn, m.mode = "", 0, "", ""
+		}
+		return nil
+	}
+	parts := strings.Fields(input)
+	rawCommand, args := parts[0], parts[1:]
+	cmd := normalizeProjectCommand(rawCommand)
+	if cmd == "project-note" {
+		open, err := m.openProjectNote(m.commandReturn, strings.TrimSpace(strings.TrimPrefix(input, rawCommand)))
+		if err != nil {
+			m.notice = err.Error()
+			return nil
+		}
+		m.mode, m.notice = m.commandReturn, ""
+		m.input, m.inputCursor, m.commandReturn = "", 0, ""
+		m.addSource, m.estimateHint = nil, nil
+		return open
+	}
+	if cmd == "backup" {
+		if len(args) != 0 {
+			m.notice = "backup takes no arguments"
+			return nil
+		}
+		if m.startupSync != nil {
+			m.notice = "Wait for startup sync to finish."
+			return nil
+		}
+		if m.backingUp {
+			m.notice = "Backup already in progress."
+			return nil
+		}
+		m.mode = m.commandReturn
+		m.input, m.inputCursor, m.commandReturn = "", 0, ""
+		m.addSource, m.estimateHint = nil, nil
+		m.backingUp = true
+		m.notice = "Backing up…"
+		return m.backup
+	}
+	if cmd == "routine-estimate-all" {
+		if m.commandReturn != modeRoutines || len(args) != 0 {
+			m.notice = "Use :routine-estimate-all without arguments from the routine list."
+			return nil
+		}
+		m.openEstimateReview()
+		return nil
+	}
+	args, ok := m.resolveCommandArgs(input, rawCommand, cmd, args)
+	if !ok {
+		return nil
+	}
+	return m.runCommand(input, cmd, args)
+}
+
+func usesSelection(cmd string, position int, view uiMode) bool {
+	switch cmd {
+	case "recipe", "recipe-edit", "add":
+		return false
+	case "routine-project":
+		return position == 0 && view == modeRoutines
+	case "project", "rename":
+		return position == 0
+	case "batch-project":
+		return position > 0
+	default:
+		return true
+	}
+}
+
+func (m *terminal) resolveCommandArgs(input, rawCommand, cmd string, args []string) ([]string, bool) {
+	if cmd == "start" && len(args) == 0 && (len(m.app.sections) > 0 || m.filter != "") {
+		next := firstPending(m.visibleRows())
+		if next != nil {
+			args = []string{next.ID}
+		} else if m.filter != "" || m.sectionID != "" {
+			m.notice = "No pending task in this section."
+			if m.filter != "" {
+				m.notice = "No pending task matches the filter."
+			}
+			return nil, false
+		}
+	}
+	switch {
+	case cmd == "project" && len(args) == 1 && args[0] != "@":
+		args = []string{"@", args[0]}
+	case (cmd == "project" || cmd == "routine-project") && len(args) >= 2:
+		body := strings.TrimSpace(strings.TrimPrefix(input, rawCommand))
+		args = []string{args[0], strings.TrimSpace(strings.TrimPrefix(body, args[0]))}
+	}
+	for i, arg := range args {
+		if arg == "@" && usesSelection(cmd, i, m.commandReturn) {
+			if m.commandReturn == modeRoutines {
+				id := m.routineTarget(m.routineList())
+				if !isRoutineCommand(cmd) || i != 0 || id == "" {
+					m.notice = "@ requires a selected routine and a routine command."
+					return nil, false
+				}
+				args[i] = id
+				continue
+			}
+			target := m.target()
+			if target == nil {
+				m.notice = "No task selected."
+				return nil, false
+			}
+			args[i] = target.ID
+		}
+	}
+	return args, true
+}
+
+func (m *terminal) runCommand(input, cmd string, args []string) tea.Cmd {
+	switch cmd {
+	case "plan", "ls":
+		target := m.target()
+		m.planning = cmd == "plan"
+		if m.planning {
+			m.filter = ""
+		}
+		m.mode = ""
+		m.showList("", target)
+	case "status":
+		m.mode, m.planning, m.list, m.sectionID, m.filter = "", false, false, "", ""
+	case "help":
+		m.mode, m.helpOffset = modeHelp, 0
+	case "recipe", "recipe-edit":
+		edit := cmd == "recipe-edit"
+		if len(args) > 1 {
+			m.notice = "Use :recipe [@|ID] or :recipe-edit [@|ID]."
+			return nil
+		}
+		ref := "@"
+		if len(args) == 1 {
+			ref = args[0]
+		}
+		if !m.showRecipe(m.commandReturn, edit, ref) {
+			return nil
+		}
+	case "routines":
+		m.mode = modeRoutines
+		m.routineIndex, m.routineOffset = 0, 0
+		m.scrollRoutines()
+	case "add":
+		executeCmd, anchorID := cmd, ""
+		if m.list && m.commandReturn != modeRoutines {
+			if target := m.target(); target != nil {
+				anchorID = target.ID
+			}
+		}
+		if source := m.addSuggestionSource(input); source != nil {
+			executeCmd = "add-with-fields"
+			args = append([]string{source.Category, source.Project}, args...)
+		}
+		s, addedID, err := m.app.addTask(context.Background(), m.day, executeCmd, args, anchorID, time.Now())
+		if err != nil {
+			m.notice = err.Error()
+			return nil
+		}
+		m.data, m.mode, m.notice = s, m.commandReturn, "Saved"
+		if m.planning && taskIndex(m.visibleRows(), addedID) < 0 {
+			m.filter, m.sectionID = "", ""
+		}
+		if m.list && m.mode != modeRoutines {
+			m.selectTask(addedID)
+			m.scroll()
+		}
+	default:
+		if !m.execute(cmd, args...) {
+			return nil
+		}
+		if m.mode != modeRecipe {
+			m.mode = m.commandReturn
+		}
+	}
+	m.addSource = nil
+	m.estimateHint = nil
+	m.input, m.inputCursor, m.commandReturn = "", 0, ""
 	return nil
 }
 
