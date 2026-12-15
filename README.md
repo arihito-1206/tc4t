@@ -228,4 +228,4 @@ TUI の起動中は `:backup` で同じバックアップを実行できます�
 
 ## 開発と学習
 
-[リファクタリングと Go の学習ロードマップ](docs/refactoring.md) · [進捗と次の課題](docs/learning-progress.md)
+[学習の始め方](docs/refactoring.md#学習の始め方) · [リファクタリングと Go の学習ロードマップ](docs/refactoring.md) · [進捗と次の課題](docs/learning-progress.md)
