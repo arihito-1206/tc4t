@@ -491,6 +491,11 @@ func TestFocusJumpsWithinTaskList(t *testing.T) {
 			t.Errorf("filter %q: wanted %s, got %+v", tc.filter, tc.want, target)
 		}
 	}
+	m.sectionID, m.filter = "pm", "morning"
+	view := sectionPress(m, 'f')
+	if view.sectionID != "evening" || view.target() == nil || view.target().ID != "later" {
+		t.Fatal("focus should skip empty sections and preserve the filter")
+	}
 }
 
 func TestAddInTaskListInsertsAfterCursor(t *testing.T) {

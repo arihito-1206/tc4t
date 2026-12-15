@@ -226,7 +226,7 @@ func (m *terminal) normalKey(key string) bool {
 		}
 	case "J", "K":
 		if m.filter != "" {
-			list = m.taskListFor(m.data.rows(m.day), "", m.planning)
+			list = m.taskListFor(m.data.rows(m.day), "", m.sectionID, m.planning)
 		}
 		m.moveTask(list, target, key)
 	case "p":
@@ -352,27 +352,33 @@ func (m *terminal) focusNextTask(list taskList) {
 		return
 	}
 	if m.sectionID != "" {
-		full := *m
-		full.sectionID = ""
-		list = full.taskList()
+		list = m.taskListFor(m.data.rows(m.day), m.taskFilter(), "", m.planning)
 	}
+	index := nextUnstartedIndex(list, current)
+	if index < 0 {
+		return
+	}
+	if m.sectionID != "" {
+		target := list.rows[index]
+		m.showList(target.SectionID, target)
+		return
+	}
+	m.selected = index
+}
+
+func nextUnstartedIndex(list taskList, current section) int {
 	for _, group := range list.groups {
 		if group.section.ID == "" || group.section.Start < current.Start {
 			continue
 		}
 		for i := group.start; i < group.end; i++ {
 			task := list.rows[i]
-			if task.State != "pending" || task.legacyPaused() {
-				continue
+			if task.State == "pending" && !task.legacyPaused() {
+				return i
 			}
-			if m.sectionID != "" {
-				m.showList(group.section.ID, task)
-			} else {
-				m.selected = i
-			}
-			return
 		}
 	}
+	return -1
 }
 
 func (m *terminal) navigateTaskView(key string, target *task) {

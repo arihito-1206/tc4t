@@ -250,7 +250,7 @@ func (m terminal) render(width int) string {
 	}
 	line("  " + viewLabel + dateWithWeekday(m.day) + " | Alt+h/l: day | Alt+t: today")
 	dayRows := m.data.rows(m.day)
-	list := m.taskListFor(dayRows, m.taskFilter(), m.planning)
+	list := m.taskListFor(dayRows, m.taskFilter(), m.sectionID, m.planning)
 	rows := list.rows
 	running := m.data.running()
 	forecast := outputForRows(m.day, m.now, dayRows, running)
@@ -436,9 +436,7 @@ func (m terminal) renderTaskList(b *strings.Builder, line func(string), headerLi
 			return list
 		}
 		if fullDay == nil {
-			unfiltered := m
-			unfiltered.sectionID = ""
-			full := unfiltered.taskListFor(dayRows, "", false)
+			full := m.taskListFor(dayRows, "", "", false)
 			fullDay = &full
 		}
 		return *fullDay

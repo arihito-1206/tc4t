@@ -225,12 +225,12 @@ func matchesListFilter(title, project, query string) bool {
 }
 
 func (m terminal) taskList() taskList {
-	return m.taskListFor(m.data.rows(m.day), m.taskFilter(), m.planning)
+	return m.taskListFor(m.data.rows(m.day), m.taskFilter(), m.sectionID, m.planning)
 }
 
-func (m terminal) taskListFor(rows []*task, query string, remainingOnly bool) taskList {
+func (m terminal) taskListFor(rows []*task, query, sectionID string, remainingOnly bool) taskList {
 	// Filtering compacts the slice in place. Preserve the full day for totals.
-	if remainingOnly || query != "" || m.sectionID != "" {
+	if remainingOnly || query != "" || sectionID != "" {
 		rows = slices.Clone(rows)
 	}
 	if remainingOnly {
@@ -249,10 +249,10 @@ func (m terminal) taskListFor(rows []*task, query string, remainingOnly bool) ta
 	if len(sections) == 0 {
 		return taskList{rows: rows}
 	}
-	if m.sectionID != "" {
+	if sectionID != "" {
 		visible := rows[:0]
 		for _, t := range rows {
-			if taskSection(t, sections, m.now) == m.sectionID {
+			if taskSection(t, sections, m.now) == sectionID {
 				visible = append(visible, t)
 			}
 		}
