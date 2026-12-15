@@ -50,8 +50,7 @@ type terminal struct {
 	suggestionActive                              bool
 	addSource                                     *task
 	estimateHint                                  *estimateSuggestion
-	estimateReview                                []routineEstimateChange
-	estimateReviewCursor                          int
+	review                                        estimateReview
 	inputCursor                                   int
 	routineOffset                                 int
 	app                                           application

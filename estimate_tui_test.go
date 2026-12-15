@@ -99,7 +99,7 @@ func TestRoutineEstimateAllConfirmation(t *testing.T) {
 		return sectionPress(m, append([]rune("routine-estimate-all"), tea.KeyEnter)...)
 	}
 	m = open(m)
-	if m.mode != modeEstimateReview || len(m.estimateReview) != 1 || m.estimateReview[0].after != 12 {
+	if m.mode != modeEstimateReview || len(m.review.changes) != 1 || m.review.changes[0].after != 12 {
 		t.Fatal("incorrect preview", m.notice)
 	}
 	m = sectionPress(m, tea.KeyEnter, 'n')
@@ -107,7 +107,7 @@ func TestRoutineEstimateAllConfirmation(t *testing.T) {
 		t.Fatal("cancel must return to the routine list without saving")
 	}
 	m = sectionPress(open(m), ' ', 'y')
-	if m.mode != modeEstimateReview || !m.estimateReview[0].excluded || *m.data.Routines["r"].Minutes != old {
+	if m.mode != modeEstimateReview || !m.review.excluded["r"] || *m.data.Routines["r"].Minutes != old {
 		t.Fatal("an excluded routine must retain its estimate")
 	}
 	m = sectionPress(m, ' ', 'y')

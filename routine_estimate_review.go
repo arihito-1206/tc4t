@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -14,7 +13,12 @@ import (
 type routineEstimateChange struct {
 	id, title, before string
 	after, count      int
-	excluded          bool
+}
+
+type estimateReview struct {
+	changes  []routineEstimateChange
+	cursor   int
+	excluded map[string]bool
 }
 
 func (s *state) routineEstimateChanges(now time.Time) []routineEstimateChange {
@@ -39,16 +43,15 @@ func (s *state) routineEstimateChanges(now time.Time) []routineEstimateChange {
 
 func (m *terminal) openEstimateReview() {
 	m.mode, m.commandReturn, m.input, m.inputCursor = modeRoutines, "", "", 0
-	m.estimateReview = m.data.routineEstimateChanges(m.now)
+	m.review = estimateReview{changes: m.data.routineEstimateChanges(m.now), excluded: make(map[string]bool)}
 	order := make(map[string]int)
 	for i, id := range m.routineListFor("").rows {
 		order[id] = i
 	}
-	slices.SortStableFunc(m.estimateReview, func(a, b routineEstimateChange) int {
+	slices.SortStableFunc(m.review.changes, func(a, b routineEstimateChange) int {
 		return order[a.id] - order[b.id]
 	})
-	m.estimateReviewCursor = 0
-	if len(m.estimateReview) == 0 {
+	if len(m.review.changes) == 0 {
 		m.notice = "No routine estimates to update."
 		return
 	}
@@ -58,38 +61,22 @@ func (m *terminal) openEstimateReview() {
 func (m *terminal) estimateReviewKey(key string) {
 	switch key {
 	case "j", "down":
-		m.estimateReviewCursor = min(m.estimateReviewCursor+1, len(m.estimateReview)-1)
+		m.review.cursor = min(m.review.cursor+1, len(m.review.changes)-1)
 	case "k", "up":
-		m.estimateReviewCursor = max(0, m.estimateReviewCursor-1)
+		m.review.cursor = max(0, m.review.cursor-1)
 	case "space", " ":
-		change := &m.estimateReview[m.estimateReviewCursor]
-		change.excluded = !change.excluded
+		change := &m.review.changes[m.review.cursor]
+		m.review.excluded[change.id] = !m.review.excluded[change.id]
 	case "n", "esc":
 		m.notice = "Routine estimate update canceled."
 	case "y":
-		changes := slices.DeleteFunc(slices.Clone(m.estimateReview), func(change routineEstimateChange) bool {
-			return change.excluded
+		changes := slices.DeleteFunc(slices.Clone(m.review.changes), func(change routineEstimateChange) bool {
+			return m.review.excluded[change.id]
 		})
 		if len(changes) == 0 {
 			return
 		}
-		now := time.Now()
-		s, err := m.app.store.update(context.Background(), func(s *state) error {
-			current := make(map[string]routineEstimateChange)
-			for _, change := range s.routineEstimateChanges(now) {
-				current[change.id] = change
-			}
-			for _, change := range changes {
-				if current[change.id] != change {
-					return errors.New("routine estimates or history changed; reopen the preview")
-				}
-				r := s.Routines[change.id]
-				value := float64(change.after)
-				r.Minutes = &value
-				s.Routines[change.id] = r
-			}
-			return nil
-		})
+		s, err := m.app.applyRoutineEstimates(context.Background(), changes, time.Now())
 		if err != nil {
 			m.notice = err.Error()
 		} else {
@@ -101,27 +88,27 @@ func (m *terminal) estimateReviewKey(key string) {
 		return
 	}
 	if key == "y" || key == "n" || key == "esc" {
-		m.mode, m.estimateReview = modeRoutines, nil
+		m.mode, m.review = modeRoutines, estimateReview{}
 	}
 }
 
 func (m terminal) renderEstimateReview(width int) string {
-	start := max(0, m.estimateReviewCursor-m.helpRows()+1)
-	end := min(len(m.estimateReview), start+m.helpRows())
-	lines := []string{fmt.Sprintf("ROUTINE ESTIMATES  %d–%d / %d", start+1, end, len(m.estimateReview))}
-	for i, change := range m.estimateReview[start:end] {
+	start := max(0, m.review.cursor-m.helpRows()+1)
+	end := min(len(m.review.changes), start+m.helpRows())
+	lines := []string{fmt.Sprintf("ROUTINE ESTIMATES  %d–%d / %d", start+1, end, len(m.review.changes))}
+	for i, change := range m.review.changes[start:end] {
 		cursor, check := " ", "x"
-		if start+i == m.estimateReviewCursor {
+		if start+i == m.review.cursor {
 			cursor = ">"
 		}
-		if change.excluded {
+		if m.review.excluded[change.id] {
 			check = " "
 		}
 		lines = append(lines, fmt.Sprintf("%s [%s] %s → %dm (%d logs)  %s", cursor, check, change.before, change.after, change.count, terminalText(change.title, false)))
 	}
 	selected := 0
-	for _, change := range m.estimateReview {
-		if !change.excluded {
+	for _, change := range m.review.changes {
+		if !m.review.excluded[change.id] {
 			selected++
 		}
 	}

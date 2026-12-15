@@ -143,18 +143,7 @@ func (m *terminal) finishProjectNote(result projectNoteClosed) {
 		}
 		return
 	}
-	s, err := m.app.store.update(context.Background(), func(s *state) error {
-		current := s.ProjectNotes[result.project]
-		if current != "" && current != result.path {
-			return errors.New("the project's note link changed while Vim was open")
-		}
-		if s.ProjectNotes == nil {
-			s.ProjectNotes = make(map[string]string)
-		}
-		s.ProjectNotes[result.project] = result.path
-		s.Schema = max(s.Schema, projectNotesSchema)
-		return nil
-	})
+	s, err := m.app.linkProjectNote(context.Background(), result.project, result.path)
 	if err != nil {
 		m.notice = "Note file is available. Could not save its link: " + err.Error()
 		return

@@ -91,3 +91,37 @@ func (a application) addTask(ctx context.Context, day, cmd string, args []string
 	})
 	return s, addedID, err
 }
+
+func (a application) linkProjectNote(ctx context.Context, project, path string) (*state, error) {
+	return a.store.update(ctx, func(s *state) error {
+		current := s.ProjectNotes[project]
+		if current != "" && current != path {
+			return errors.New("the project's note link changed while Vim was open")
+		}
+		if s.ProjectNotes == nil {
+			s.ProjectNotes = make(map[string]string)
+		}
+		s.ProjectNotes[project] = path
+		s.Schema = max(s.Schema, projectNotesSchema)
+		return nil
+	})
+}
+
+func (a application) applyRoutineEstimates(ctx context.Context, changes []routineEstimateChange, now time.Time) (*state, error) {
+	return a.store.update(ctx, func(s *state) error {
+		current := make(map[string]routineEstimateChange)
+		for _, change := range s.routineEstimateChanges(now) {
+			current[change.id] = change
+		}
+		for _, change := range changes {
+			if current[change.id] != change {
+				return errors.New("routine estimates or history changed; reopen the preview")
+			}
+			r := s.Routines[change.id]
+			value := float64(change.after)
+			r.Minutes = &value
+			s.Routines[change.id] = r
+		}
+		return nil
+	})
+}
