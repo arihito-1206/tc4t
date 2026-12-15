@@ -329,6 +329,46 @@ func (m terminal) noteTask() *task {
 	return nil
 }
 
+func (m *terminal) handleKeyPrefix(name string) (tea.Cmd, bool) {
+	if prefix := m.keyPrefix; prefix != "" {
+		m.keyPrefix, m.notice = "", ""
+		switch {
+		case prefix == "r" && name == "r" && m.mode == modeRecipe && m.recipe.inline:
+			m.mode = ""
+			m.scroll()
+			return nil, true
+		case prefix == "r" && (name == "r" || name == "e"):
+			m.showRecipe(m.mode, name == "e", "@")
+			return m.nextRecipeFrame(), true
+		case prefix == "m" && name == "v":
+			if m.target() == nil {
+				m.notice = "No task selected."
+			} else {
+				m.openCommand("mv @ ")
+			}
+			return nil, true
+		case name == "esc":
+			return nil, true
+		}
+	}
+	if (name == "r" && (m.mode == "" || m.mode == modeRoutines || m.mode == modeRecipe && m.recipe.inline)) || (name == "m" && m.mode == "") {
+		m.keyPrefix = name
+		m.operator, m.resetID = listOperator{}, ""
+		switch {
+		case name == "m":
+			m.notice = "v rename task · Esc cancel"
+		case m.mode == modeRoutines:
+			m.notice = "e edit routine recipe · Esc cancel"
+		case m.mode == modeRecipe:
+			m.notice = "r close recipe · e edit recipe · Esc cancel"
+		default:
+			m.notice = "r show recipe · e edit recipe · Esc cancel"
+		}
+		return nil, true
+	}
+	return nil, false
+}
+
 func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch event := msg.(type) {
 	case recipeReveal:
@@ -415,41 +455,8 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.splash = false
 		name := event.String()
-		if prefix := m.keyPrefix; prefix != "" {
-			m.keyPrefix, m.notice = "", ""
-			switch {
-			case prefix == "r" && name == "r" && m.mode == modeRecipe && m.recipe.inline:
-				m.mode = ""
-				m.scroll()
-				return m, nil
-			case prefix == "r" && (name == "r" || name == "e"):
-				m.showRecipe(m.mode, name == "e", "@")
-				return m, m.nextRecipeFrame()
-			case prefix == "m" && name == "v":
-				if m.target() == nil {
-					m.notice = "No task selected."
-				} else {
-					m.openCommand("mv @ ")
-				}
-				return m, nil
-			case name == "esc":
-				return m, nil
-			}
-		}
-		if (name == "r" && (m.mode == "" || m.mode == modeRoutines || m.mode == modeRecipe && m.recipe.inline)) || (name == "m" && m.mode == "") {
-			m.keyPrefix = name
-			m.operator, m.resetID = listOperator{}, ""
-			switch {
-			case name == "m":
-				m.notice = "v rename task · Esc cancel"
-			case m.mode == modeRoutines:
-				m.notice = "e edit routine recipe · Esc cancel"
-			case m.mode == modeRecipe:
-				m.notice = "r close recipe · e edit recipe · Esc cancel"
-			default:
-				m.notice = "r show recipe · e edit recipe · Esc cancel"
-			}
-			return m, nil
+		if cmd, handled := m.handleKeyPrefix(name); handled {
+			return m, cmd
 		}
 		if m.mode == modeRecipe {
 			cmd := m.recipeKey(event)
