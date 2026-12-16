@@ -162,7 +162,7 @@ go build -o tc4t .
 
 ## タスクを一括登録する
 
-タスク画面で `:bulk` を開き、1 行に 1 件ずつ入力するか、複数行を貼り付けます。Alt+Enter または Ctrl+N で改行し、Enter で確認画面を開きます。
+タスク画面で `:bulk` を開き、1 行に 1 件ずつ入力するか、複数行を貼り付けます。Shift+Enter または Ctrl+N で改行し、Enter で確認画面を開きます。
 
 ```text
 1000-1015 Daily Scrum

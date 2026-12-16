@@ -48,6 +48,30 @@ func TestParseBulk(t *testing.T) {
 	}
 }
 
+func TestBulkShiftEnterInsertsNewline(t *testing.T) {
+	m, _ := reviewTerminal(t, []*task{})
+	m = sectionPress(typeText(sectionPress(m, ':'), "bulk"), tea.KeyEnter)
+	m = typeText(m, "First task")
+	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModShift})
+	m = typeText(next.(terminal), "Second task")
+	if got := m.bulk.editor.Value(); got != "First task\nSecond task" || m.bulk.drafts != nil {
+		t.Fatalf("Shift+Enter opened the preview or failed to insert a newline: %q", got)
+	}
+	view := m.View()
+	lines := strings.Split(view.Content, "\n")
+	if c := view.Cursor; c == nil || c.Shape != tea.CursorBar || c.Position.Y >= len(lines) ||
+		!strings.Contains(lines[c.Position.Y], "Second task") {
+		t.Fatalf("expected a bar cursor on the second input line, got %+v", view.Cursor)
+	}
+	m = sectionPress(m, tea.KeyEnter)
+	if len(m.bulk.drafts) != 2 {
+		t.Fatalf("Enter did not preview both tasks: %s", m.notice)
+	}
+	if m.View().Cursor != nil {
+		t.Fatal("the preview showed a text cursor")
+	}
+}
+
 func TestBulkPastePreviewCancelAndRegister(t *testing.T) {
 	m, repo := reviewTerminal(t, []*task{
 		{ID: "ordinary", Title: "Anchor", SectionID: "morning"},

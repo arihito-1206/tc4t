@@ -105,6 +105,12 @@ func (m terminal) View() tea.View {
 		view.Cursor, view.AltScreen = noteCursor, true
 		return view
 	}
+	if m.mode == modeBulk {
+		raw, bulkCursor := m.renderBulk(width)
+		view := tea.NewView(raw)
+		view.Cursor, view.AltScreen = bulkCursor, true
+		return view
+	}
 	if m.mode == modeRecipe && !m.recipe.inline {
 		raw, cursor := m.renderRecipe(width)
 		view := tea.NewView(raw)
@@ -224,7 +230,8 @@ func (m terminal) sectionCapacityForView(fullDayList func() taskList, filtered b
 
 func (m terminal) render(width int) string {
 	if m.mode == modeBulk {
-		return m.renderBulk(width)
+		raw, _ := m.renderBulk(width)
+		return raw
 	}
 	if m.mode == modeFitReport {
 		return m.renderFitReport(width)

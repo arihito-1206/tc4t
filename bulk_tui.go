@@ -28,7 +28,8 @@ func (m *terminal) openBulk() tea.Cmd {
 	}
 	editor := textarea.New()
 	editor.Prompt, editor.CharLimit, editor.MaxHeight, editor.MaxWidth = "", 0, 0, 0
-	editor.KeyMap.InsertNewline = key.NewBinding(key.WithKeys("alt+enter", "ctrl+n"))
+	editor.SetVirtualCursor(false)
+	editor.KeyMap.InsertNewline = key.NewBinding(key.WithKeys("shift+enter", "ctrl+n"))
 	m.bulk = bulkEditor{editor: editor, target: target}
 	m.mode, m.commandReturn, m.input, m.inputCursor, m.notice = modeBulk, "", "", 0, ""
 	m.layoutBulk()
@@ -44,7 +45,7 @@ func (m *terminal) layoutBulk() {
 		height = 24
 	}
 	m.bulk.editor.SetWidth(max(1, width))
-	m.bulk.editor.SetHeight(max(1, height-5))
+	m.bulk.editor.SetHeight(max(1, height-8))
 }
 
 func (m terminal) updateBulk(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -121,11 +122,25 @@ func (m terminal) updateBulk(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m terminal) renderBulk(width int) string {
+func (m terminal) renderBulk(width int) (string, *tea.Cursor) {
 	b := m.bulk
 	lines := []string{"Bulk entry · " + b.target.day}
+	var cursor *tea.Cursor
 	if b.drafts == nil {
-		lines = append(lines, "Enter preview · Alt+Enter / Ctrl+N new line · Esc cancel", b.editor.View())
+		lines = append(lines,
+			"Enter preview · Shift+Enter / Ctrl+N new line · Esc cancel",
+			"Examples · one task per line",
+			"  1000-1015 Daily Scrum",
+			"  1330 30 1on1",
+			"  30 Review PR",
+			"  Read a book",
+		)
+		cursor = b.editor.Cursor()
+		if cursor != nil {
+			cursor.Position.Y += len(lines)
+			cursor.Shape = tea.CursorBar
+		}
+		lines = append(lines, b.editor.View())
 	} else {
 		lines = append(lines, fmt.Sprintf("%d tasks · %d existing fixed rows reorder", len(b.drafts), b.preview.reordered))
 		lines = append(lines, "Enter add · Esc edit · ↑/↓ scroll")
@@ -163,5 +178,5 @@ func (m terminal) renderBulk(width int) string {
 			lines[i] = ansi.Truncate(line, max(1, width), "…")
 		}
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(lines, "\n"), cursor
 }
