@@ -26,6 +26,7 @@ const (
 	modeRecipe         uiMode = "recipe"
 	modeNote           uiMode = "note"
 	modeBulk           uiMode = "bulk"
+	modeFitReport      uiMode = "fit-report"
 )
 
 type taskList = sectionList[*task]
@@ -37,6 +38,7 @@ type taskFieldEdit struct {
 
 type terminal struct {
 	bulk                                          bulkEditor
+	fit                                           fitUI
 	noteReturn                                    uiMode
 	keyPrefix                                     string
 	recipe                                        recipePanel
@@ -504,6 +506,8 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		} else if m.mode == modeEstimateReview {
 			m.estimateReviewKey(event.String())
+		} else if m.mode == modeFitReport {
+			m.fitReportKey(name)
 		} else if name == "O" && (m.mode == "" || m.mode == modeRoutines) {
 			m.operator = listOperator{}
 			cmd, err := m.openProjectNote(m.mode, "")

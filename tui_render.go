@@ -226,6 +226,9 @@ func (m terminal) render(width int) string {
 	if m.mode == modeBulk {
 		return m.renderBulk(width)
 	}
+	if m.mode == modeFitReport {
+		return m.renderFitReport(width)
+	}
 	if m.mode == modeRecipe && !m.recipe.inline {
 		raw, _ := m.renderRecipe(width)
 		return raw

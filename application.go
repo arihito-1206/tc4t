@@ -14,6 +14,7 @@ import (
 type stateStore interface {
 	load(context.Context) (*state, error)
 	update(context.Context, func(*state) error) (*state, error)
+	updateIfChanged(context.Context, func(*state) (bool, error)) (*state, error)
 }
 
 type application struct {

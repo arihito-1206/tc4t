@@ -181,8 +181,12 @@ func (r repository) withLock(fn func() error) error {
 	return fn()
 }
 
-// update holds the file lock across the complete read-modify-write operation.
 func (r repository) update(ctx context.Context, change func(*state) error) (*state, error) {
+	return r.updateIfChanged(ctx, func(s *state) (bool, error) { return true, change(s) })
+}
+
+// updateIfChanged holds the lock across the read, decision, and optional write.
+func (r repository) updateIfChanged(ctx context.Context, change func(*state) (bool, error)) (*state, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -192,14 +196,17 @@ func (r repository) update(ctx context.Context, change func(*state) error) (*sta
 		if err != nil {
 			return err
 		}
-		if err := change(s); err != nil {
+		changed, err := change(s)
+		if err != nil {
 			return err
 		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := r.save(s); err != nil {
-			return err
+		if changed {
+			if err := r.save(s); err != nil {
+				return err
+			}
 		}
 		result = s
 		return nil

@@ -221,6 +221,9 @@ func (m *terminal) runCommand(input, cmd string, args []string) tea.Cmd {
 			return nil
 		}
 		return m.openBulk()
+	case "fit", "fit-undo", "fit-report":
+		m.runFitCommand(cmd, args)
+		return nil
 	case "plan", "ls":
 		target := m.target()
 		m.planning = cmd == "plan"
