@@ -223,6 +223,9 @@ func (m terminal) sectionCapacityForView(fullDayList func() taskList, filtered b
 }
 
 func (m terminal) render(width int) string {
+	if m.mode == modeBulk {
+		return m.renderBulk(width)
+	}
 	if m.mode == modeRecipe && !m.recipe.inline {
 		raw, _ := m.renderRecipe(width)
 		return raw

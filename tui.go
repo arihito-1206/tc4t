@@ -25,6 +25,7 @@ const (
 	modeTimeline       uiMode = "timeline"
 	modeRecipe         uiMode = "recipe"
 	modeNote           uiMode = "note"
+	modeBulk           uiMode = "bulk"
 )
 
 type taskList = sectionList[*task]
@@ -35,6 +36,7 @@ type taskFieldEdit struct {
 }
 
 type terminal struct {
+	bulk                                          bulkEditor
 	noteReturn                                    uiMode
 	keyPrefix                                     string
 	recipe                                        recipePanel
@@ -410,6 +412,9 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.mode == modeNote {
 			m.layoutNote()
 		}
+		if m.mode == modeBulk {
+			m.layoutBulk()
+		}
 	case splashDone:
 		m.splash = false
 	case clockMsg:
@@ -437,6 +442,9 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, clock()
 	case tea.PasteMsg:
+		if m.mode == modeBulk {
+			return m.updateBulk(event)
+		}
 		if m.mode == modeRecipe {
 			cmd := m.recipeInput(event)
 			return m, cmd
@@ -466,6 +474,9 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Suspend
 		}
 		m.splash = false
+		if m.mode == modeBulk {
+			return m.updateBulk(event)
+		}
 		name := event.String()
 		if cmd, handled := m.handleKeyPrefix(name); handled {
 			return m, cmd
@@ -513,6 +524,9 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.scroll()
 	default:
+		if m.mode == modeBulk {
+			return m.updateBulk(msg)
+		}
 		if m.mode == modeRecipe {
 			cmd := m.recipeInput(msg)
 			return m, cmd

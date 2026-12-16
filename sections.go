@@ -60,7 +60,10 @@ func sectionByID(sections []section, id string) (section, bool) {
 }
 
 func sectionAt(sections []section, now time.Time) (section, bool) {
-	clock := now.Format("15:04")
+	return sectionAtClock(sections, now.Format("15:04"))
+}
+
+func sectionAtClock(sections []section, clock string) (section, bool) {
 	for _, s := range sections {
 		if s.Start <= clock && clock < s.End {
 			return s, true

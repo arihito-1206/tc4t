@@ -149,6 +149,7 @@ var commandGuides = []commandGuide{
 	{"recipe [@|ID]", "Show task steps."},
 	{"recipe-edit [@|ID]", "Edit the selected task or routine recipe."},
 	{"add [MIN] TITLE", "add Read  /  add 15 Read"},
+	{"bulk", "Enter or paste tasks and fixed appointments, one per line."},
 	{"start [ID]", "Start next or by ID. Switches from running work if needed."},
 	{"interrupt", "Queue remaining work and start an untitled task."},
 	{"done", "Finish the running task."},

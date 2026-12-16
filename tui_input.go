@@ -215,6 +215,12 @@ func (m *terminal) resolveCommandArgs(input, rawCommand, cmd string, args []stri
 
 func (m *terminal) runCommand(input, cmd string, args []string) tea.Cmd {
 	switch cmd {
+	case "bulk":
+		if len(args) != 0 || m.commandReturn != "" {
+			m.notice = "Use :bulk without arguments from the task view."
+			return nil
+		}
+		return m.openBulk()
 	case "plan", "ls":
 		target := m.target()
 		m.planning = cmd == "plan"
