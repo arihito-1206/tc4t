@@ -49,6 +49,27 @@ func TestScheduledStartCommandSetsAndClearsOnSelectedTask(t *testing.T) {
 	}
 }
 
+func TestScheduledStartShortcutAndTaskAdd(t *testing.T) {
+	m, repo := reviewTerminal(t, []*task{{ID: "meeting", Title: "Design review"}})
+	m = sectionPress(m, 'l', 'a', 't')
+	if m.mode != modeCommand || m.input != "at @ " || m.inputCursor != len(m.input) {
+		t.Fatalf("at did not open the fixed start command: %q at %d", m.input, m.inputCursor)
+	}
+	m = sectionPress(typeText(m, "1500"), tea.KeyEnter)
+	if m.mode != "" || m.data.Tasks[0].ScheduledStart != "15:00" {
+		t.Fatalf("shortcut did not set the fixed start: %s", m.notice)
+	}
+	m = sectionPress(m, 'a', 't', '-', tea.KeyEnter)
+	m = sectionPress(m, 'a', ' ', 't', 'e', 's', 't', tea.KeyEnter)
+	saved, err := repo.load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.Tasks) != 2 || saved.Tasks[0].ScheduledStart != "" || saved.Tasks[1].Title != "test" {
+		t.Fatalf("shortcut did not clear the fixed start or task add failed: %s", m.notice)
+	}
+}
+
 func TestScheduledTaskStartsNowAndKeepsAppointmentOnOriginal(t *testing.T) {
 	now := time.Date(2026, 11, 30, 15, 3, 0, 0, time.UTC)
 	day := now.Format(dateLayout)

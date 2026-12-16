@@ -333,6 +333,17 @@ func (m *terminal) handleKeyPrefix(name string) (tea.Cmd, bool) {
 	if prefix := m.keyPrefix; prefix != "" {
 		m.keyPrefix, m.notice = "", ""
 		switch {
+		case prefix == "a":
+			if name != "t" {
+				return nil, false
+			}
+			m.mode, m.commandReturn, m.input, m.inputCursor = m.commandReturn, "", "", 0
+			if m.target() == nil {
+				m.notice = "No task selected."
+			} else {
+				m.openCommand("at @ ")
+			}
+			return nil, true
 		case prefix == "r" && name == "r" && m.mode == modeRecipe && m.recipe.inline:
 			m.mode = ""
 			m.scroll()
@@ -434,6 +445,7 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateNote(msg)
 		}
 		if m.mode == modeCommand || m.mode == modeSearch {
+			m.keyPrefix = ""
 			before := m.input
 			m.insertCommandText(strings.Map(func(r rune) rune {
 				if unicode.IsControl(r) {

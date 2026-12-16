@@ -338,6 +338,9 @@ func (m *terminal) normalKey(key string) bool {
 		} else {
 			m.openCommand(prefix)
 		}
+		if key == "a" {
+			m.keyPrefix = key
+		}
 	}
 	return false
 }
