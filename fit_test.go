@@ -157,7 +157,7 @@ func TestFitCommandUndoAndNoOpPreserveFile(t *testing.T) {
 	}
 	m = command(m, "fit")
 	after, err := os.Stat(repo.path)
-	if err != nil || !os.SameFile(before, after) || len(m.fit.undo) == 0 {
+	if err != nil || !os.SameFile(before, after) || len(m.fit.undo.orders) == 0 {
 		t.Fatalf("no-op rewrote file or replaced undo: %v", err)
 	}
 	_, err = repo.update(t.Context(), func(s *state) error {
@@ -204,6 +204,92 @@ func TestFitNoOpDoesNotMaterializeRoutines(t *testing.T) {
 	s, err = repo.load(t.Context())
 	if err != nil || len(s.Tasks) != 0 {
 		t.Fatalf("no-op persisted tasks: %+v %v", s, err)
+	}
+}
+
+func TestFitCarriesOnlyUnstartedFlexibleTasksFromEndedSections(t *testing.T) {
+	long := fitTestTask("Long", "", 60)
+	meeting := fitTestTask("Meeting", "13:15", 15)
+	short := fitTestTask("Short", "", 10)
+	fixed := fitTestTask("Morning meeting", "11:45", 0)
+	paused := fitTestTask("Paused", "", 0)
+	done := fitTestTask("Done", "", 0)
+	deleted := fitTestTask("Deleted", "", 0)
+	future := fitTestTask("Later", "", 0)
+	unassigned := fitTestTask("Unassigned", "", 0)
+	yesterday := fitTestTask("Yesterday", "", 10)
+	m, repo := reviewTerminal(t, []*task{long, meeting, short, fixed, paused, done, deleted, future, unassigned, yesterday})
+	m.now = time.Date(2026, 11, 20, 13, 0, 0, 0, m.now.Location())
+	m.app.sections = []section{
+		{ID: "morning", Name: "Morning", Start: "06:00", End: "12:00"},
+		{ID: "afternoon", Name: "Afternoon", Start: "13:00", End: "14:00"},
+		{ID: "evening", Name: "Evening", Start: "18:00", End: "24:00"},
+	}
+	for _, item := range []*task{long, fixed, paused, done, deleted, yesterday} {
+		item.SectionID = "morning"
+	}
+	meeting.SectionID, short.SectionID = "afternoon", "afternoon"
+	paused.Sessions = []session{{Start: m.now.Add(-2 * time.Hour), End: &m.now}}
+	done.State, deleted.Deleted = "done", true
+	future.SectionID, yesterday.Day = "evening", "2026-11-19"
+	if err := repo.save(m.data); err != nil {
+		t.Fatal(err)
+	}
+	original := slices.Clone(m.data.Tasks)
+	s, fit, err := m.app.autoFit(t.Context(), m.day, m.now)
+	if err != nil || !slices.Equal(fit.transfers, []fitTransfer{{id: long.ID, from: "morning", to: "afternoon"}}) {
+		t.Fatalf("carried the wrong tasks: %+v, %v", fit.transfers, err)
+	}
+	if got := strings.Join(fitTestIDs(s.Tasks[:3]), " "); got != "Short Meeting Long" ||
+		s.Tasks[2].SectionID != "afternoon" || !strings.Contains(strings.Join(fit.capacity, "\n"), "Afternoon · 30m over") {
+		t.Fatalf("carry and fit did not place Long after the meeting: %s, %+v", got, fit)
+	}
+	if !reflect.DeepEqual(s.Tasks[3:], original[3:]) {
+		t.Fatal("fit changed an ineligible task")
+	}
+	_, repeat, err := m.app.autoFit(t.Context(), m.day, m.now)
+	if err != nil || len(repeat.transfers) != 0 || repeat.moved != 0 {
+		t.Fatalf("repeating Auto Fit changed the plan again: %+v, %v", repeat, err)
+	}
+	s, changed, err := m.app.undoFit(t.Context(), m.day, m.now, fit.fitChanges)
+	if err != nil || !changed || !reflect.DeepEqual(s.Tasks, original) {
+		t.Fatalf("undo did not restore the original section and order: %v, %v", changed, err)
+	}
+}
+
+func TestFitCommandCarriesWithoutAReorderAndSkipsSectionGaps(t *testing.T) {
+	item := fitTestTask("Carry", "", 10)
+	m, repo := reviewTerminal(t, []*task{item})
+	item.SectionID = "morning"
+	m.app.sections[1].Start = "13:00"
+	m.now = time.Date(2026, 11, 20, 12, 30, 0, 0, m.now.Location())
+	if err := repo.save(m.data); err != nil {
+		t.Fatal(err)
+	}
+	command := func(m terminal, cmd string) terminal {
+		return sectionPress(typeText(sectionPress(m, ':'), cmd), tea.KeyEnter)
+	}
+	m = command(m, "fit")
+	if m.data.Tasks[0].SectionID != "morning" || len(m.fit.undo.transfers) != 0 {
+		t.Fatal("fit moved a task without a current section")
+	}
+	m.now = m.now.Add(30 * time.Minute)
+	m = command(m, "fit")
+	if m.data.Tasks[0].SectionID != "afternoon" || len(m.fit.undo.transfers) != 1 || len(m.fit.undo.orders) != 0 ||
+		!strings.Contains(m.notice, "1 moved to current section") {
+		t.Fatalf("fit did not save a transfer-only change: %s", m.notice)
+	}
+	_, err := repo.update(t.Context(), func(s *state) error {
+		s.Tasks[0].Title = "Updated title"
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = command(m, "fit-undo")
+	s, err := repo.load(t.Context())
+	if err != nil || s.Tasks[0].SectionID != "morning" || s.Tasks[0].Title != "Updated title" {
+		t.Fatalf("undo did not restore a transfer-only change: %s, %v", m.notice, err)
 	}
 }
 

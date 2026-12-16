@@ -11,7 +11,7 @@ import (
 type fitUI struct {
 	result       fitResult
 	day, undoDay string
-	undo         []fitOrder
+	undo         fitChanges
 	offset       int
 }
 
@@ -32,15 +32,15 @@ func (m *terminal) runFitCommand(cmd string, args []string) {
 			return
 		}
 		m.data, m.fit.result, m.fit.day = s, result, m.day
-		if result.moved > 0 {
-			m.fit.undo, m.fit.undoDay = result.orders, m.day
+		if result.moved > 0 || len(result.transfers) > 0 {
+			m.fit.undo, m.fit.undoDay = result.fitChanges, m.day
 		}
 		m.notice = fitSummary(result)
 		if len(result.warnings) > 0 || len(result.capacity) > 0 || result.partial {
 			m.notice += " · :fit-report"
 		}
 	case "fit-undo":
-		if m.fit.undoDay != m.day || len(m.fit.undo) == 0 {
+		if m.fit.undoDay != m.day {
 			m.notice = "No Auto Fit to undo for this day."
 			return
 		}
@@ -53,7 +53,7 @@ func (m *terminal) runFitCommand(cmd string, args []string) {
 		m.data, m.fit = s, fitUI{}
 		m.notice = "Auto Fit undone."
 		if !changed {
-			m.notice = "No Auto Fit order changes remain."
+			m.notice = "No Auto Fit changes remain."
 		}
 	case "fit-report":
 		if m.fit.day == "" {
@@ -72,11 +72,17 @@ func (m *terminal) runFitCommand(cmd string, args []string) {
 }
 
 func fitSummary(result fitResult) string {
-	summary := "Auto Fit: order unchanged"
-	if result.moved > 0 {
-		summary = fmt.Sprintf("Auto Fit: %d rows reordered", result.moved)
+	var changes []string
+	if len(result.transfers) > 0 {
+		changes = append(changes, fmt.Sprintf("%d moved to current section", len(result.transfers)))
 	}
-	return fmt.Sprintf("%s · %d schedule warnings", summary, len(result.warnings))
+	if result.moved > 0 {
+		changes = append(changes, fmt.Sprintf("%d rows reordered", result.moved))
+	}
+	if len(changes) == 0 {
+		changes = append(changes, "order unchanged")
+	}
+	return fmt.Sprintf("Auto Fit: %s · %d schedule warnings", strings.Join(changes, " · "), len(result.warnings))
 }
 
 func (m *terminal) fitReportKey(key string) {

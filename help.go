@@ -150,7 +150,7 @@ var commandGuides = []commandGuide{
 	{"recipe-edit [@|ID]", "Edit the selected task or routine recipe."},
 	{"add [MIN] TITLE", "add Read  /  add 15 Read"},
 	{"bulk", "Enter or paste tasks and fixed appointments, one per line."},
-	{"fit", "Reorder today's pending tasks within each section around fixed appointments."},
+	{"fit", "Carry unfinished tasks into the current section and fit around fixed appointments."},
 	{"fit-report", "Show timing and section warnings from the latest Auto Fit."},
 	{"fit-undo", "Undo the latest Auto Fit in this session."},
 	{"start [ID]", "Start next or by ID. Switches from running work if needed."},

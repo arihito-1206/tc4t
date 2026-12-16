@@ -14,8 +14,17 @@ type fitOrder struct {
 	before, after []string
 }
 
+type fitTransfer struct {
+	id, from, to string
+}
+
+type fitChanges struct {
+	orders    []fitOrder
+	transfers []fitTransfer
+}
+
 type fitResult struct {
-	orders             []fitOrder
+	fitChanges
 	warnings           []string
 	capacity           []string
 	moved, unestimated int
@@ -239,20 +248,66 @@ func (a application) autoFit(ctx context.Context, day string, now time.Time) (*s
 	var result fitResult
 	s, err := a.store.updateIfChanged(ctx, func(s *state) (bool, error) {
 		s.fill(day)
+		transfers := moveFitTasksFromEndedSections(s, day, a.sections, now)
 		result = fitPlan(s, day, a.sections, now)
-		return applyFitOrder(s, day, a.sections, now, result.orders, false)
+		result.transfers = transfers
+		reordered, err := applyFitOrder(s, day, a.sections, now, result.orders, false)
+		return reordered || len(transfers) > 0, err
 	})
 	return s, result, err
 }
 
-func (a application) undoFit(ctx context.Context, day string, now time.Time, orders []fitOrder) (*state, bool, error) {
+func moveFitTasksFromEndedSections(s *state, day string, sections []section, now time.Time) []fitTransfer {
+	current, ok := sectionAt(sections, now)
+	if !ok {
+		return nil
+	}
+	var transfers []fitTransfer
+	for _, t := range s.Tasks {
+		if t.Day != day || t.Deleted || t.State != "pending" || t.legacyPaused() || t.ScheduledStart != "" {
+			continue
+		}
+		previous, ok := sectionByID(sections, t.SectionID)
+		if ok && sectionEnded(previous, day, now) {
+			transfers = append(transfers, fitTransfer{id: t.ID, from: t.SectionID, to: current.ID})
+			t.SectionID = current.ID
+		}
+	}
+	return transfers
+}
+
+func (a application) undoFit(ctx context.Context, day string, now time.Time, changes fitChanges) (*state, bool, error) {
 	var changed bool
 	s, err := a.store.updateIfChanged(ctx, func(s *state) (bool, error) {
-		var err error
-		changed, err = applyFitOrder(s, day, a.sections, now, orders, true)
+		reordered, err := applyFitOrder(s, day, a.sections, now, changes.orders, true)
+		if err != nil {
+			return false, err
+		}
+		restored, err := restoreFitSections(s, day, changes.transfers)
+		changed = reordered || restored
 		return changed, err
 	})
 	return s, changed, err
+}
+
+func restoreFitSections(s *state, day string, transfers []fitTransfer) (bool, error) {
+	byID := make(map[string]fitTransfer, len(transfers))
+	for _, transfer := range transfers {
+		byID[transfer.id] = transfer
+	}
+	changed := false
+	for _, t := range s.Tasks {
+		transfer, ok := byID[t.ID]
+		if !ok || t.Deleted || t.State != "pending" || t.legacyPaused() {
+			continue
+		}
+		if t.Day != day || t.SectionID != transfer.to {
+			return false, errors.New("task placement changed since Auto Fit")
+		}
+		t.SectionID = transfer.from
+		changed = true
+	}
+	return changed, nil
 }
 
 // Undo works against the current tasks, leaving other IDs in their current
