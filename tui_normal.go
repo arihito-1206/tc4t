@@ -126,7 +126,7 @@ func (m *terminal) handleListPrefix(key string, rows []*task, target *task) bool
 				edit.current = ""
 			}
 		}
-		m.openCommand("")
+		m.openCommand(field + " @ ")
 		m.fieldEdit = edit
 		return true
 	}
@@ -320,7 +320,7 @@ func (m *terminal) normalKey(key string) bool {
 			break
 		}
 		m.endEdit = target
-		m.openCommand("")
+		m.openCommand("set-end @ ")
 	case ":", "i", "a", "e", "S", "R", "c":
 		prefix := map[string]string{"a": "add ", "e": "estimate @ ", "S": "set-start @ ", "R": "routine @ ", "c": "category @ "}[key]
 		if strings.Contains(prefix, "@") && target == nil {

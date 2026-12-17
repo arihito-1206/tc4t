@@ -317,7 +317,11 @@ func TestCountedTaskFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := terminal{app: application{store: repo, sections: []section{{ID: "am"}, {ID: "pm"}}}, day: day, now: now, data: s, list: true, sectionID: "am"}
-	m = sectionPress(m, '2', 'c', 'h', 'o', 'm', 'e', tea.KeyEnter)
+	m = sectionPress(m, '2', 'c')
+	if view := ansi.Strip(m.render(100)); !strings.Contains(view, "\n  : category @ ") {
+		t.Fatalf("missing category command:\n%s", view)
+	}
+	m = sectionPress(typeText(m, "home"), tea.KeyEnter)
 	m = sectionPress(m, '9', 'P', 'P', ' ', '1', tea.KeyEnter)
 	m = sectionPress(m, '2', 'P', '-', tea.KeyEsc)
 	saved, err := repo.load(t.Context())
@@ -333,7 +337,8 @@ func TestCountedTaskFields(t *testing.T) {
 		}
 	}
 	m = sectionPress(m, 'P')
-	if view := m.render(100); !strings.Contains(view, "P 1 · Current") || !strings.Contains(view, "Clear project") {
+	if view := ansi.Strip(m.render(100)); !strings.Contains(view, "\n  : project @ ") ||
+		!strings.Contains(view, "P 1 · Current") || !strings.Contains(view, "Clear project") {
 		t.Fatalf("missing initial project choices:\n%s", view)
 	}
 	m = sectionPress(m, tea.KeyEsc, ':')

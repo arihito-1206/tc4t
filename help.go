@@ -219,7 +219,7 @@ var helpLines = func() []string {
 		"  v then dd / 3dd   Cut one / three routines", "  yy / 3yy    Copy one / three routines", "  p / U       Paste routines / restore latest cut in this session",
 		"  R           Create from a completed log or edit a repeat rule",
 		"              weekly:1:tue, daily/2, monthly:2:tue",
-		"", "EDIT", "  mv          Rename the selected task", "  at          Set or clear the selected task's fixed start", "  e           Edit estimate", "  S / F       Edit start / end time (F picks an interval and accepts minutes)", "  [count]c    Set category", "  [count]P    Set project in task list", "  u           Reset to Pending (press twice if time is recorded)",
+		"", "EDIT", "  mv          Rename the selected task", "  at          Set or clear the selected task's fixed start", "  e           Edit estimate", "  S / F       Edit start / end time (F edits the last interval and accepts minutes)", "  [count]c    Set category", "  [count]P    Set project in task list", "  u           Reset to Pending (press twice if time is recorded)",
 		"", "NAVIGATION", "  R / v       Set routine / view routines", "  Alt+h/l     Previous / next day", "  Alt+t       Return to today", "  : or i      Enter a command", "  q           Quit",
 		"", "RECIPES",
 		"  rr / re     Toggle recipe / edit recipe",

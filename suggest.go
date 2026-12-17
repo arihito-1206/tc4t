@@ -39,13 +39,7 @@ func (m *terminal) openEstimate(prefix, title, routineID string) {
 }
 
 func (m terminal) inputSuggestions() []inputSuggestion {
-	if m.mode == modeSearch || m.endEdit != nil {
-		return nil
-	}
-	if m.fieldEdit != nil {
-		if m.fieldEdit.field == "project" {
-			return m.projectSuggestions("", m.input, m.fieldEdit.current)
-		}
+	if m.mode == modeSearch {
 		return nil
 	}
 	if hint := m.estimateHint; hint != nil && strings.TrimSpace(m.input) == hint.prefix {
@@ -70,7 +64,9 @@ func (m terminal) inputSuggestions() []inputSuggestion {
 		}
 		var current string
 		if target == "@" {
-			if t := m.target(); t != nil {
+			if edit := m.fieldEdit; edit != nil && edit.field == "project" {
+				current = edit.current
+			} else if t := m.target(); t != nil {
 				current = t.Project
 			}
 		} else if t, err := findTask(m.data.rows(m.day), target); err == nil {
@@ -113,11 +109,8 @@ func commandSuggestions(prefix string) []inputSuggestion {
 }
 
 func (m terminal) isProjectInput() bool {
-	if m.mode != modeCommand || m.endEdit != nil {
+	if m.mode != modeCommand {
 		return false
-	}
-	if m.fieldEdit != nil {
-		return m.fieldEdit.field == "project"
 	}
 	command, _, found := strings.Cut(strings.TrimLeft(m.input, " "), " ")
 	if !found {

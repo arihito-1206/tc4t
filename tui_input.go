@@ -92,24 +92,29 @@ func (m *terminal) submitCommand() tea.Cmd {
 	if input == "" {
 		return nil
 	}
-	if edit := m.fieldEdit; edit != nil {
-		args := append([]string{input}, edit.ids...)
-		if m.executeDay(edit.day, "batch-"+edit.field, args...) {
-			m.fieldEdit = nil
-			m.input, m.inputCursor, m.mode = "", 0, ""
-		}
-		return nil
-	}
-	if edit := m.endEdit; edit != nil {
-		if m.executeDay(edit.Day, "set-end", edit.ID, input) {
-			m.endEdit = nil
-			m.input, m.inputCursor, m.commandReturn, m.mode = "", 0, "", ""
-		}
-		return nil
-	}
 	parts := strings.Fields(input)
 	rawCommand, args := parts[0], parts[1:]
 	cmd := normalizeProjectCommand(rawCommand)
+	if len(args) > 0 && args[0] == "@" && m.commandReturn != modeRoutines {
+		if edit := m.fieldEdit; edit != nil && cmd == edit.field {
+			body := strings.TrimSpace(strings.TrimPrefix(input, rawCommand))
+			value := strings.TrimSpace(strings.TrimPrefix(body, "@"))
+			if value == "" {
+				return nil
+			}
+			return m.runCommand(input, edit.day, "batch-"+cmd, append([]string{value}, edit.ids...))
+		}
+		if cmd == "set-end" {
+			target := m.endEdit
+			if target == nil {
+				target = m.target()
+			}
+			if target != nil {
+				return m.runCommand(input, target.Day, cmd, append([]string{target.ID}, args[1:]...))
+			}
+		}
+	}
+	m.fieldEdit, m.endEdit = nil, nil
 	if cmd == "project-note" {
 		open, err := m.openProjectNote(m.commandReturn, strings.TrimSpace(strings.TrimPrefix(input, rawCommand)))
 		if err != nil {
@@ -153,7 +158,7 @@ func (m *terminal) submitCommand() tea.Cmd {
 	if !ok {
 		return nil
 	}
-	return m.runCommand(input, cmd, args)
+	return m.runCommand(input, m.day, cmd, args)
 }
 
 func usesSelection(cmd string, position int, view uiMode) bool {
@@ -213,7 +218,7 @@ func (m *terminal) resolveCommandArgs(input, rawCommand, cmd string, args []stri
 	return args, true
 }
 
-func (m *terminal) runCommand(input, cmd string, args []string) tea.Cmd {
+func (m *terminal) runCommand(input, day, cmd string, args []string) tea.Cmd {
 	switch cmd {
 	case "bulk":
 		if len(args) != 0 || m.commandReturn != "" {
@@ -278,7 +283,7 @@ func (m *terminal) runCommand(input, cmd string, args []string) tea.Cmd {
 			m.scroll()
 		}
 	default:
-		if !m.execute(cmd, args...) {
+		if !m.executeDay(day, cmd, args...) {
 			return nil
 		}
 		if m.mode != modeRecipe {
@@ -287,6 +292,7 @@ func (m *terminal) runCommand(input, cmd string, args []string) tea.Cmd {
 	}
 	m.addSource = nil
 	m.estimateHint = nil
+	m.fieldEdit, m.endEdit = nil, nil
 	m.input, m.inputCursor, m.commandReturn = "", 0, ""
 	return nil
 }

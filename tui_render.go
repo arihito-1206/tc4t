@@ -340,12 +340,16 @@ func (m terminal) drawListFilter(b *strings.Builder, line func(string), view uiM
 // context it currently shows: an in-progress edit, an argument hint, or
 // completion suggestions.
 func (m terminal) renderCommandMode(b *strings.Builder, line func(string), list taskList, width int) {
-	categoryInput := false
+	line("  " + commandUsage(m.input))
+	words := strings.Fields(m.input)
+	commandName := ""
+	if len(words) > 0 {
+		commandName = normalizeProjectCommand(words[0])
+	}
+	selectedInput := len(words) >= 2 && words[1] == "@"
+	categoryInput := commandName == "category" || commandName == "routine-category"
 	var routineWords []string
-	if m.endEdit != nil {
-		line("  " + commandUsage("set-end"))
-	} else if edit := m.fieldEdit; edit != nil {
-		categoryInput = edit.field == "category"
+	if edit := m.fieldEdit; edit != nil && selectedInput && commandName == edit.field {
 		line(fmt.Sprintf("  Set %s on %d task(s) | - clears | Esc cancels", edit.field, len(edit.ids)))
 		shown := min(len(edit.titles), max(1, m.room()-2))
 		for _, name := range edit.titles[:shown] {
@@ -355,12 +359,9 @@ func (m terminal) renderCommandMode(b *strings.Builder, line func(string), list 
 			line(fmt.Sprintf("  … and %d more", len(edit.titles)-shown))
 		}
 	} else {
-		line("  " + commandUsage(m.input))
-		words := strings.Fields(m.input)
 		if len(words) >= 2 && words[0] == "routine" {
 			routineWords = words
 		}
-		categoryInput = len(words) > 0 && (words[0] == "category" || words[0] == "routine-category")
 		if len(words) >= 2 && (words[0] == "routine-estimate" || words[0] == "routine-at") {
 			if r, ok := m.data.Routines[words[1]]; ok {
 				name := categoryTitle(r.Title, r.Category)
@@ -371,12 +372,13 @@ func (m terminal) renderCommandMode(b *strings.Builder, line func(string), list 
 				}
 			}
 		}
-		if len(words) >= 2 && words[1] == "@" && words[0] != "add" && normalizeProjectCommand(words[0]) != "routine-project" {
-			if target := m.targetIn(list); target != nil {
-				line("  @ " + title(target))
-				if len(target.Sessions) > 0 {
-					line(fmt.Sprintf("    %s | Actual %s | Est. %s", target.Day, duration(elapsed(target, m.now)), estimateLabel(target.Minutes)))
-				}
+		if selectedInput && commandName != "add" && commandName != "routine-project" {
+			target := m.targetIn(list)
+			if commandName == "set-end" && m.endEdit != nil {
+				target = m.endEdit
+			}
+			if target != nil {
+				m.renderCommandTarget(line, target)
 				if r, ok := m.data.Routines[target.RoutineID]; words[0] == "routine" && ok && r.FirstDay != "" {
 					line("    Routine starts " + r.FirstDay)
 				}
@@ -427,6 +429,13 @@ func (m terminal) renderCommandMode(b *strings.Builder, line func(string), list 
 			}
 			line(marker + name.label)
 		}
+	}
+}
+
+func (m terminal) renderCommandTarget(line func(string), target *task) {
+	line("  @ " + title(target))
+	if len(target.Sessions) > 0 {
+		line(fmt.Sprintf("    %s | Actual %s | Est. %s", target.Day, duration(elapsed(target, m.now)), estimateLabel(target.Minutes)))
 	}
 }
 

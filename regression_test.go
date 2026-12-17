@@ -8,6 +8,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func typeText(m terminal, text string) terminal {
@@ -41,6 +42,28 @@ func reviewTerminal(t *testing.T, tasks []*task) (terminal, repository) {
 		{ID: "afternoon", Name: "Afternoon", Start: "12:00", End: "18:00"},
 	}}
 	return terminal{app: app, data: s, now: now, day: day, height: 40}, repo
+}
+
+func TestEndTimeShortcutShowsCommandAndTarget(t *testing.T) {
+	start := time.Date(2026, 11, 20, 9, 0, 0, 0, time.Local)
+	m, _ := reviewTerminal(t, []*task{{
+		ID: "review", Title: "Review", State: "running", Sessions: []session{{Start: start}},
+	}})
+	m = sectionPress(m, 'F')
+	view := m.View()
+	const prompt = "  : set-end @ "
+	output := ansi.Strip(m.render(80))
+	if !strings.Contains(output, "\n"+prompt) || !strings.Contains(output, "\n  @ Review") {
+		t.Fatalf("end time command or target missing:\n%s", output)
+	}
+	if view.Cursor == nil || view.Cursor.X != len(prompt) {
+		t.Fatalf("expected cursor after %q, got %+v", prompt, view.Cursor)
+	}
+	m = sectionPress(typeText(m, "20"), tea.KeyEnter)
+	item := m.data.Tasks[0]
+	if end := item.Sessions[0].End; m.mode != "" || end == nil || !end.Equal(start.Add(20*time.Minute)) {
+		t.Fatalf("expected end 20 minutes after start, got %v (%s)", end, m.notice)
+	}
 }
 
 func TestFilteredCountedActionsUseVisibleRows(t *testing.T) {
